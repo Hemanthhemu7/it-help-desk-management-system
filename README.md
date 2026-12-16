@@ -1,4 +1,4 @@
-🖥️ IT Help Desk Management System
+* 🖥️ IT Help Desk Management System
 
 A Professional Web Application for Managing IT Support Tickets and Help Desk Operations
 
