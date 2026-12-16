@@ -277,6 +277,19 @@
           </button>
         </div>
 
+        <div class="backup-tools" aria-labelledby="backupTitle">
+          <div class="backup-copy">
+            <h3 id="backupTitle">Data Backup &amp; Recovery</h3>
+            <p>Download a JSON backup or restore tickets from a previous backup.</p>
+          </div>
+          <div class="backup-actions">
+            <button type="button" id="backupJsonBtn" class="secondary-btn">↓ Download JSON Backup</button>
+            <button type="button" id="restoreJsonBtn" class="secondary-btn">↑ Restore from JSON</button>
+            <input type="file" id="restoreJsonInput" accept=".json,application/json" hidden>
+          </div>
+          <p id="backupStatus" class="backup-status" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="toolbar">
           <div class="search-box">
             <span>⌕</span>
