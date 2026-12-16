@@ -1,7 +1,9 @@
-/* ==========================================
+
+/* =====================================================
    IT HELP DESK MANAGEMENT SYSTEM
-   LESSON 22–27
-========================================== */
+===================================================== */
+
+"use strict";
 
 const TICKET_KEY = "itHelpDeskTickets";
 const ACTIVITY_KEY = "itHelpDeskActivityLog";
@@ -14,56 +16,66 @@ let activities = [];
 let users = [];
 let notifications = [];
 let currentUser = null;
+let activeTicketId = null;
+let toastTimer = null;
 
-/* ==========================================
-   STORAGE
-========================================== */
+const $ = id => document.getElementById(id);
+
+function readStorage(key, fallback = []) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value ?? fallback;
+  } catch (error) {
+    console.error("Storage read error:", key, error);
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.error("Storage write error:", error);
+    showToast("Could not save data. Browser storage may be full.");
+    return false;
+  }
+}
 
 function loadData() {
-  try {
-    tickets = JSON.parse(localStorage.getItem(TICKET_KEY)) || [];
-    activities = JSON.parse(localStorage.getItem(ACTIVITY_KEY)) || [];
-    users = JSON.parse(localStorage.getItem(USERS_KEY)) || [];
-    notifications = JSON.parse(localStorage.getItem(NOTIFICATION_KEY)) || [];
-  } catch (error) {
-    console.error("Storage loading error:", error);
-    tickets = [];
-    activities = [];
-    users = [];
-    notifications = [];
-  }
+  tickets = readStorage(TICKET_KEY);
+  activities = readStorage(ACTIVITY_KEY);
+  users = readStorage(USERS_KEY);
+  notifications = readStorage(NOTIFICATION_KEY);
 
-  tickets = Array.isArray(tickets) ? tickets : [];
-  activities = Array.isArray(activities) ? activities : [];
-  users = Array.isArray(users) ? users : [];
-  notifications = Array.isArray(notifications) ? notifications : [];
+  if (!Array.isArray(tickets)) tickets = [];
+  if (!Array.isArray(activities)) activities = [];
+  if (!Array.isArray(users)) users = [];
+  if (!Array.isArray(notifications)) notifications = [];
 
   tickets.forEach(ticket => {
-    if (!Array.isArray(ticket.comments)) ticket.comments = [];
-    if (!ticket.status) ticket.status = "Open";
-    if (!ticket.assignedTo) ticket.assignedTo = "";
+    ticket.comments = Array.isArray(ticket.comments) ? ticket.comments : [];
+    ticket.status = ticket.status || "Open";
+    ticket.priority = ticket.priority || "Low";
+    ticket.assignedTo = ticket.assignedTo || "";
   });
 }
 
 function saveTickets() {
-  localStorage.setItem(TICKET_KEY, JSON.stringify(tickets));
+  return writeStorage(TICKET_KEY, tickets);
 }
 
 function saveActivities() {
-  localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activities));
+  return writeStorage(ACTIVITY_KEY, activities);
 }
 
 function saveUsers() {
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  return writeStorage(USERS_KEY, users);
 }
 
 function saveNotifications() {
-  localStorage.setItem(NOTIFICATION_KEY, JSON.stringify(notifications));
+  return writeStorage(NOTIFICATION_KEY, notifications);
 }
-
-/* ==========================================
-   HELPERS
-========================================== */
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -79,76 +91,31 @@ function createId() {
   return Date.now() + "-" + Math.random().toString(36).slice(2, 9);
 }
 
-function getCurrentDate() {
+function nowISO() {
   return new Date().toISOString();
 }
 
-function formatDate(date) {
-  if (!date) return "Not available";
-
-  const parsed = new Date(date);
-
-  return Number.isNaN(parsed.getTime())
-    ? "Not available"
-    : parsed.toLocaleString();
+function formatDate(value) {
+  if (!value) return "Not available";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not available" : date.toLocaleString();
 }
 
-function getTicketById(id) {
+function getTicket(id) {
   return tickets.find(ticket => String(ticket.id) === String(id));
 }
 
-function getUserRoleLabel(role) {
-  const roles = {
+function getUser(username) {
+  return users.find(user => user.username === username);
+}
+
+function roleLabel(role) {
+  return ({
     admin: "Administrator",
     employee: "Employee",
     technician: "Technician"
-  };
-
-  return roles[role] || role;
+  })[role] || role || "Unknown";
 }
-
-function getRoleBadge(role) {
-  return `<span class="role-badge role-${escapeHTML(role)}">${escapeHTML(getUserRoleLabel(role))}</span>`;
-}
-
-function getStatusBadge(status) {
-  const value = status || "Open";
-  const className = value.toLowerCase().replace(/\s+/g, "-");
-
-  return `<span class="status-badge status-${escapeHTML(className)}">${escapeHTML(value)}</span>`;
-}
-
-function getPriorityBadge(priority) {
-  const value = priority || "Low";
-
-  return `<span class="priority-badge priority-${escapeHTML(value.toLowerCase())}">${escapeHTML(value)}</span>`;
-}
-
-/* ==========================================
-   DEFAULT USERS
-========================================== */
-
-function initializeUsers() {
-  const defaults = [
-    { username: "admin", password: "admin123", role: "admin" },
-    { username: "employee", password: "employee123", role: "employee" },
-    { username: "technician", password: "tech123", role: "technician" }
-  ];
-
-  defaults.forEach(defaultUser => {
-    const exists = users.some(
-      user => user.username.toLowerCase() === defaultUser.username
-    );
-
-    if (!exists) users.push(defaultUser);
-  });
-
-  saveUsers();
-}
-
-/* ==========================================
-   ROLE ACCESS
-========================================== */
 
 function isAdmin() {
   return currentUser?.role === "admin";
@@ -162,23 +129,11 @@ function isTechnician() {
   return currentUser?.role === "technician";
 }
 
-function getTechnicians() {
-  return users.filter(user => user.role === "technician");
-}
-
 function canAccessTicket(ticket) {
   if (!ticket || !currentUser) return false;
-
   if (isAdmin()) return true;
-
-  if (isEmployee()) {
-    return ticket.createdBy === currentUser.username;
-  }
-
-  if (isTechnician()) {
-    return ticket.assignedTo === currentUser.username;
-  }
-
+  if (isEmployee()) return ticket.createdBy === currentUser.username;
+  if (isTechnician()) return ticket.assignedTo === currentUser.username;
   return false;
 }
 
@@ -186,14 +141,42 @@ function visibleTickets() {
   return tickets.filter(canAccessTicket);
 }
 
-function canChangeTicketStatus(ticket) {
-  return isAdmin() ||
-    (isTechnician() && ticket.assignedTo === currentUser.username);
+function canEditTicket(ticket) {
+  return isAdmin() || (isEmployee() && ticket.createdBy === currentUser.username);
 }
 
-/* ==========================================
-   ACTIVITY LOG
-========================================== */
+function canChangeStatus(ticket) {
+  return isAdmin() || (isTechnician() && ticket.assignedTo === currentUser.username);
+}
+
+function showToast(message) {
+  const toast = $("toast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
+}
+
+/* USERS */
+
+function initializeUsers() {
+  const defaults = [
+    { id: "default-admin", username: "admin", password: "admin123", role: "admin" },
+    { id: "default-employee", username: "employee", password: "employee123", role: "employee" },
+    { id: "default-technician", username: "technician", password: "tech123", role: "technician" }
+  ];
+
+  defaults.forEach(defaultUser => {
+    if (!users.some(user => user.username.toLowerCase() === defaultUser.username)) {
+      users.push(defaultUser);
+    }
+  });
+
+  saveUsers();
+}
+
+/* ACTIVITY */
 
 function logActivity(action, details) {
   if (!currentUser) return;
@@ -204,21 +187,17 @@ function logActivity(action, details) {
     role: currentUser.role,
     action,
     details,
-    date: getCurrentDate()
+    date: nowISO()
   });
 
   activities = activities.slice(0, 2000);
   saveActivities();
 }
 
-/* ==========================================
-   NOTIFICATIONS
-========================================== */
+/* NOTIFICATIONS */
 
 function addNotification(username, title, message, ticketId = null) {
-  if (!username) return;
-
-  if (!users.some(user => user.username === username)) return;
+  if (!username || !getUser(username)) return;
 
   notifications.unshift({
     id: createId(),
@@ -226,285 +205,177 @@ function addNotification(username, title, message, ticketId = null) {
     title,
     message,
     ticketId,
-    date: getCurrentDate(),
+    date: nowISO(),
     read: false
   });
 
   notifications = notifications.slice(0, 5000);
-
   saveNotifications();
 
-  renderNotifications();
-  updateDashboardNotificationCount();
+  if (currentUser?.username === username) {
+    renderNotifications();
+    updateUnreadCount();
+  }
 }
 
-function getMyNotifications() {
+function myNotifications() {
   if (!currentUser) return [];
-
   return notifications
     .filter(item => item.username === currentUser.username)
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
-function getUnreadCount() {
-  return getMyNotifications().filter(item => !item.read).length;
+function updateUnreadCount() {
+  const unread = myNotifications().filter(item => !item.read).length;
+  if ($("notificationCount")) {
+    $("notificationCount").textContent = unread > 99 ? "99+" : unread;
+    $("notificationCount").classList.toggle("hidden", unread === 0);
+  }
+  if ($("dashboardUnreadCount")) {
+    $("dashboardUnreadCount").textContent = unread;
+  }
 }
 
 function renderNotifications() {
-  const list = document.getElementById("notificationList");
-  const count = document.getElementById("notificationCount");
-  const summary = document.getElementById("notificationSummary");
+  const list = $("notificationList");
+  if (!list) return;
 
-  if (!list || !count || !summary) return;
-
-  const mine = getMyNotifications();
+  const mine = myNotifications();
   const unread = mine.filter(item => !item.read).length;
 
-  count.textContent = unread > 99 ? "99+" : unread;
-  count.classList.toggle("hidden", unread === 0);
-
-  summary.textContent = `${unread} unread notifications`;
+  $("notificationSummary").textContent = `${unread} unread notifications`;
 
   if (!mine.length) {
-    list.innerHTML = `<p class="empty-state">No notifications yet.</p>`;
-    return;
+    list.innerHTML = '<p class="empty-state">No notifications yet.</p>';
+  } else {
+    list.innerHTML = mine.map(item => `
+      <div class="notification-item ${item.read ? "" : "unread"}">
+        <strong>${escapeHTML(item.title)}</strong>
+        <p>${escapeHTML(item.message)}</p>
+        <small>${escapeHTML(formatDate(item.date))}</small>
+        ${item.ticketId ? `<button class="text-btn" data-action="open-notification" data-id="${escapeHTML(item.ticketId)}">View ticket</button>` : ""}
+      </div>
+    `).join("");
   }
 
-  list.innerHTML = mine.map(item => `
-    <div class="notification-item ${item.read ? "read" : "unread"}"
-         data-notification-id="${escapeHTML(item.id)}"
-         role="button" tabindex="0">
-      <span class="read-dot"></span>
-      <h4>${escapeHTML(item.title)}</h4>
-      <p>${escapeHTML(item.message)}</p>
-      <small>${escapeHTML(formatDate(item.date))}</small>
-    </div>
-  `).join("");
-}
-
-function markNotificationRead(id) {
-  const item = notifications.find(notification =>
-    String(notification.id) === String(id) &&
-    notification.username === currentUser?.username
-  );
-
-  if (!item) return;
-
-  item.read = true;
-  saveNotifications();
-  renderNotifications();
-  updateDashboardNotificationCount();
+  updateUnreadCount();
 }
 
 function markAllNotificationsRead() {
-  if (!currentUser) return;
-
   notifications.forEach(item => {
-    if (item.username === currentUser.username) {
-      item.read = true;
-    }
+    if (item.username === currentUser.username) item.read = true;
   });
-
   saveNotifications();
   renderNotifications();
-  updateDashboardNotificationCount();
 }
 
-function clearMyNotifications() {
-  if (!currentUser) return;
+/* BADGES */
 
-  if (!confirm("Clear all your notifications?")) return;
-
-  notifications = notifications.filter(
-    item => item.username !== currentUser.username
-  );
-
-  saveNotifications();
-  renderNotifications();
-  updateDashboardNotificationCount();
+function statusBadge(status) {
+  const value = status || "Open";
+  const className = value.toLowerCase().replace(/\s+/g, "-");
+  return `<span class="status-badge status-${escapeHTML(className)}">${escapeHTML(value)}</span>`;
 }
 
-function updateDashboardNotificationCount() {
-  const element = document.getElementById("dashboardUnreadCount");
-
-  if (element) {
-    element.textContent = getUnreadCount();
-  }
+function priorityBadge(priority) {
+  const value = priority || "Low";
+  return `<span class="priority-badge priority-${escapeHTML(value.toLowerCase())}">${escapeHTML(value)}</span>`;
 }
 
-function handleNotificationClick(id) {
-  const item = notifications.find(notification =>
-    String(notification.id) === String(id) &&
-    notification.username === currentUser?.username
-  );
-
-  if (!item) return;
-
-  markNotificationRead(id);
-
-  if (!item.ticketId) return;
-
-  const ticket = getTicketById(item.ticketId);
-
-  if (!ticket || !canAccessTicket(ticket)) {
-    alert("This ticket is not available to your account.");
-    return;
-  }
-
-  document.getElementById("notificationPanel").classList.add("hidden");
-  viewTicket(ticket.id);
+function roleBadge(role) {
+  return `<span class="role-badge role-${escapeHTML(role)}">${escapeHTML(roleLabel(role))}</span>`;
 }
 
-/* ==========================================
-   LOGIN
-========================================== */
+/* LOGIN */
 
-const loginForm = document.getElementById("loginForm");
-
-document.getElementById("togglePassword").addEventListener("click", () => {
-  const password = document.getElementById("loginPassword");
-  const button = document.getElementById("togglePassword");
-
-  password.type = password.type === "password" ? "text" : "password";
-  button.textContent = password.type === "password" ? "Show" : "Hide";
-});
-
-loginForm.addEventListener("submit", event => {
+function login(event) {
   event.preventDefault();
 
-  const username = document.getElementById("loginUsername").value.trim();
-  const password = document.getElementById("loginPassword").value;
-  const error = document.getElementById("loginError");
-
-  const user = users.find(account =>
-    account.username.toLowerCase() === username.toLowerCase() &&
-    account.password === password
+  const username = $("loginUsername").value.trim();
+  const password = $("loginPassword").value;
+  const user = users.find(item =>
+    item.username.toLowerCase() === username.toLowerCase() &&
+    item.password === password
   );
 
   if (!user) {
-    error.textContent = "Invalid username or password.";
+    $("loginError").textContent = "Incorrect username or password.";
     return;
   }
 
   currentUser = {
+    id: user.id,
     username: user.username,
     role: user.role
   };
 
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  $("loginError").textContent = "";
+  $("loginPassword").value = "";
 
-  error.textContent = "";
-  loginForm.reset();
-
+  logActivity("Login", "User logged into the system.");
   showApplication();
-});
-
-function logout() {
-  sessionStorage.removeItem(SESSION_KEY);
-  currentUser = null;
-
-  document.getElementById("appScreen").classList.add("hidden");
-  document.getElementById("loginScreen").classList.remove("hidden");
-  document.getElementById("notificationPanel").classList.add("hidden");
 }
 
-document.getElementById("logoutBtn").addEventListener("click", logout);
-
 function restoreSession() {
-  const saved = sessionStorage.getItem(SESSION_KEY);
-
-  if (!saved) return;
-
   try {
-    const session = JSON.parse(saved);
+    const session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+    if (!session) return false;
 
-    const user = users.find(account =>
-      account.username === session.username &&
-      account.role === session.role
-    );
+    const user = getUser(session.username);
+    if (!user || user.role !== session.role) return false;
 
-    if (user) {
-      currentUser = {
-        username: user.username,
-        role: user.role
-      };
-
-      showApplication();
-    } else {
-      sessionStorage.removeItem(SESSION_KEY);
-    }
+    currentUser = {
+      id: user.id,
+      username: user.username,
+      role: user.role
+    };
+    return true;
   } catch {
-    sessionStorage.removeItem(SESSION_KEY);
+    return false;
   }
 }
 
-function showApplication() {
-  document.getElementById("loginScreen").classList.add("hidden");
-  document.getElementById("appScreen").classList.remove("hidden");
-
-  document.getElementById("currentUsername").textContent = currentUser.username;
-  document.getElementById("currentRole").textContent =
-    getUserRoleLabel(currentUser.role);
-
-  document.getElementById("userAvatar").textContent =
-    currentUser.username.charAt(0).toUpperCase();
-
-  document.getElementById("welcomeText").textContent =
-    `Welcome back, ${currentUser.username}`;
-
-  document.querySelectorAll(".admin-only").forEach(element => {
-    element.classList.toggle("hidden", !isAdmin());
-  });
-
-  document.getElementById("createTicketPanel")
-    .classList.toggle("hidden", isTechnician());
-
-  renderAll();
+function logout() {
+  if (currentUser) logActivity("Logout", "User logged out.");
+  currentUser = null;
+  sessionStorage.removeItem(SESSION_KEY);
+  $("appScreen").classList.add("hidden");
+  $("loginScreen").classList.remove("hidden");
+  $("notificationPanel").classList.add("hidden");
+  $("loginUsername").value = "";
+  $("loginPassword").value = "";
+  $("loginError").textContent = "";
 }
 
-/* ==========================================
-   PAGE NAVIGATION
-========================================== */
+/* NAVIGATION */
 
-const pageNames = {
+const pageTitles = {
   dashboardPage: "Dashboard",
   ticketsPage: "Tickets",
-  usersPage: "User Management",
+  usersPage: "Users",
   activityPage: "Activity Log",
   reportsPage: "Reports & Analytics"
 };
 
-document.querySelectorAll(".nav-btn").forEach(button => {
-  button.addEventListener("click", () => {
-    showPage(button.dataset.page);
-  });
-});
-
-function showPage(pageId) {
-  if (
-    (pageId === "usersPage" || pageId === "reportsPage") &&
-    !isAdmin()
-  ) {
-    alert("Only administrators can access this page.");
+function navigateTo(pageId) {
+  if (pageId === "usersPage" && !isAdmin()) {
+    showToast("Only administrators can access user management.");
     return;
   }
 
-  const page = document.getElementById(pageId);
-
-  if (!page) return;
+  if (!pageTitles[pageId]) return;
 
   document.querySelectorAll(".page-section").forEach(section => {
-    section.classList.add("hidden");
+    section.classList.toggle("hidden", section.id !== pageId);
   });
-
-  page.classList.remove("hidden");
 
   document.querySelectorAll(".nav-btn").forEach(button => {
     button.classList.toggle("active", button.dataset.page === pageId);
   });
 
-  document.getElementById("pageHeading").textContent =
-    pageNames[pageId] || "Dashboard";
+  $("pageHeading").textContent = pageTitles[pageId];
+  $("notificationPanel").classList.add("hidden");
 
   if (pageId === "dashboardPage") renderDashboard();
   if (pageId === "ticketsPage") renderTickets();
@@ -513,761 +384,653 @@ function showPage(pageId) {
   if (pageId === "reportsPage") generateReports();
 }
 
-/* ==========================================
-   NOTIFICATION EVENTS
-========================================== */
+function showApplication() {
+  $("loginScreen").classList.add("hidden");
+  $("appScreen").classList.remove("hidden");
 
-document.getElementById("notificationBtn").addEventListener("click", () => {
-  document.getElementById("notificationPanel").classList.toggle("hidden");
-});
+  $("currentUsername").textContent = currentUser.username;
+  $("currentRole").textContent = roleLabel(currentUser.role);
+  $("userAvatar").textContent = currentUser.username.charAt(0).toUpperCase();
+  $("welcomeText").textContent = `Welcome back, ${currentUser.username}`;
 
-document.getElementById("closeNotifications").addEventListener("click", () => {
-  document.getElementById("notificationPanel").classList.add("hidden");
-});
-
-document.getElementById("markAllReadBtn")
-  .addEventListener("click", markAllNotificationsRead);
-
-document.getElementById("clearNotificationsBtn")
-  .addEventListener("click", clearMyNotifications);
-
-document.getElementById("notificationList").addEventListener("click", event => {
-  const item = event.target.closest("[data-notification-id]");
-  if (item) handleNotificationClick(item.dataset.notificationId);
-});
-
-document.getElementById("notificationList").addEventListener("keydown", event => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-
-  const item = event.target.closest("[data-notification-id]");
-  if (!item) return;
-
-  event.preventDefault();
-  handleNotificationClick(item.dataset.notificationId);
-});
-
-/* ==========================================
-   RENDER ALL
-========================================== */
-
-function renderAll() {
-  renderDashboard();
-  renderTickets();
-  renderUsers();
-  renderActivities();
-  renderNotifications();
-  updateDashboardNotificationCount();
-}
-
-/* ==========================================
-   DASHBOARD
-========================================== */
-
-function renderDashboard() {
-  const list = visibleTickets();
-
-  const total = list.length;
-  const open = list.filter(ticket => ticket.status === "Open").length;
-  const progress = list.filter(ticket => ticket.status === "In Progress").length;
-  const resolved = list.filter(ticket => ticket.status === "Resolved").length;
-  const closed = list.filter(ticket => ticket.status === "Closed").length;
-
-  document.getElementById("totalCount").textContent = total;
-  document.getElementById("openCount").textContent = open;
-  document.getElementById("progressCount").textContent = progress;
-  document.getElementById("resolvedCount").textContent = resolved;
-  document.getElementById("closedCount").textContent = closed;
-
-  ["Critical", "High", "Medium", "Low"].forEach(priority => {
-    const amount = list.filter(ticket => ticket.priority === priority).length;
-    const id = priority.toLowerCase();
-
-    document.getElementById(`${id}Count`).textContent = amount;
-
-    document.getElementById(`${id}Bar`).style.width =
-      `${total ? amount / total * 100 : 0}%`;
+  document.querySelectorAll(".admin-only").forEach(element => {
+    element.classList.toggle("hidden", !isAdmin());
   });
 
-  const completed = resolved + closed;
-  const rate = total ? Math.round(completed / total * 100) : 0;
-
-  document.getElementById("completionRate").textContent = `${rate}%`;
-  document.getElementById("completionBar").style.width = `${rate}%`;
-
-  document.getElementById("completionText").textContent = total
-    ? `${completed} out of ${total} tickets completed.`
-    : "No tickets available.";
-
-  renderRecentTickets();
-  renderWorkload();
+  fillTechnicianOptions();
+  renderNotifications();
+  navigateTo("dashboardPage");
 }
 
-function renderRecentTickets() {
-  const recent = [...visibleTickets()]
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    .slice(0, 5);
+/* TECHNICIAN OPTIONS */
 
-  const container = document.getElementById("recentTickets");
+function fillTechnicianOptions(selected = "") {
+  const select = $("ticketAssignee");
+  if (!select) return;
 
-  if (!recent.length) {
-    container.innerHTML = `<p class="empty-state">No tickets available.</p>`;
-    return;
-  }
+  const technicians = users.filter(user => user.role === "technician");
 
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Ticket ID</th>
-          <th>Title</th>
-          <th>Status</th>
-          <th>Priority</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${recent.map(ticket => `
-          <tr>
-            <td>${escapeHTML(ticket.id)}</td>
-            <td>${escapeHTML(ticket.title)}</td>
-            <td>${getStatusBadge(ticket.status)}</td>
-            <td>${getPriorityBadge(ticket.priority)}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
+  select.innerHTML = '<option value="">Unassigned</option>' +
+    technicians.map(user =>
+      `<option value="${escapeHTML(user.username)}">${escapeHTML(user.username)}</option>`
+    ).join("");
+
+  select.value = selected;
 }
 
-function renderWorkload() {
-  const container = document.getElementById("technicianWorkload");
+/* DASHBOARD */
 
-  if (!isAdmin()) {
-    container.innerHTML = `<p class="empty-state">Technician workload is available to administrators.</p>`;
-    return;
-  }
+function setBar(id, value, total) {
+  const bar = $(id);
+  if (!bar) return;
+  bar.style.width = total ? `${(value / total) * 100}%` : "0%";
+}
 
-  const technicians = getTechnicians();
+function renderDashboard() {
+  const data = visibleTickets();
+  const count = status => data.filter(ticket => ticket.status === status).length;
+  const total = data.length;
+
+  $("totalCount").textContent = total;
+  $("openCount").textContent = count("Open");
+  $("progressCount").textContent = count("In Progress");
+  $("resolvedCount").textContent = count("Resolved");
+  $("closedCount").textContent = count("Closed");
+
+  const priorities = ["Critical", "High", "Medium", "Low"];
+  const ids = ["critical", "high", "medium", "low"];
+
+  priorities.forEach((priority, index) => {
+    const amount = data.filter(ticket => ticket.priority === priority).length;
+    $(`${ids[index]}Count`).textContent = amount;
+    setBar(`${ids[index]}Bar`, amount, total);
+  });
+
+  const completed = count("Resolved") + count("Closed");
+  const percentage = total ? Math.round(completed / total * 100) : 0;
+
+  $("completionRate").textContent = `${percentage}%`;
+  $("completionBar").style.width = `${percentage}%`;
+  $("completionText").textContent = `${completed} of ${total} tickets completed.`;
+
+  renderTechnicianWorkload(data);
+  renderRecentTickets(data);
+  updateUnreadCount();
+}
+
+function renderTechnicianWorkload(data) {
+  const container = $("technicianWorkload");
+  const technicians = users.filter(user => user.role === "technician");
 
   if (!technicians.length) {
-    container.innerHTML = `<p class="empty-state">No technicians registered.</p>`;
+    container.innerHTML = '<p class="empty-state">No technicians registered.</p>';
     return;
   }
 
-  container.innerHTML = technicians.map(technician => {
-    const count = tickets.filter(ticket =>
-      ticket.assignedTo === technician.username &&
-      !["Resolved", "Closed"].includes(ticket.status)
+  container.innerHTML = technicians.map(user => {
+    const assigned = data.filter(ticket => ticket.assignedTo === user.username);
+    const active = assigned.filter(ticket =>
+      ticket.status === "Open" || ticket.status === "In Progress"
     ).length;
 
     return `
-      <div class="workload-item">
-        <span>🧑‍💻 ${escapeHTML(technician.username)}</span>
-        <strong>${count} active tickets</strong>
+      <div class="analytics-row">
+        <div class="analytics-label">
+          <span>${escapeHTML(user.username)}</span>
+          <strong>${active} active / ${assigned.length} assigned</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill completion-fill"
+          style="width:${assigned.length ? active / assigned.length * 100 : 0}%"></div></div>
       </div>
     `;
   }).join("");
 }
 
-/* ==========================================
-   CREATE TICKET
-========================================== */
+function renderRecentTickets(data) {
+  const recent = [...data].sort((a, b) =>
+    new Date(b.createdAt) - new Date(a.createdAt)
+  ).slice(0, 5);
 
-document.getElementById("ticketForm").addEventListener("submit", event => {
+  $("recentTickets").innerHTML = recent.length ? recent.map(ticket => `
+    <tr>
+      <td>${escapeHTML(ticket.id)}</td>
+      <td>${escapeHTML(ticket.title)}</td>
+      <td>${priorityBadge(ticket.priority)}</td>
+      <td>${statusBadge(ticket.status)}</td>
+      <td>${escapeHTML(formatDate(ticket.createdAt))}</td>
+    </tr>
+  `).join("") : '<tr><td colspan="5">No tickets available.</td></tr>';
+}
+
+/* TICKET CREATION AND EDITING */
+
+function resetTicketForm() {
+  $("ticketForm").reset();
+  $("editTicketId").value = "";
+  $("ticketFormHeading").textContent = "Create New Ticket";
+  $("saveTicketBtn").textContent = "Create Ticket";
+  $("cancelEditBtn").classList.add("hidden");
+  $("ticketStatus").disabled = false;
+  $("ticketAssignee").disabled = false;
+  fillTechnicianOptions();
+}
+
+function saveTicket(event) {
   event.preventDefault();
 
-  if (isTechnician()) {
-    alert("Technicians cannot create tickets.");
+  const editId = $("editTicketId").value;
+  const title = $("ticketTitle").value.trim();
+  const description = $("ticketDescription").value.trim();
+  const category = $("ticketCategory").value;
+  const priority = $("ticketPriority").value;
+
+  if (!title || !description || !category || !priority) {
+    showToast("Please complete all required fields.");
     return;
   }
 
-  const employeeName = document.getElementById("employeeName").value.trim();
-  const title = document.getElementById("issueTitle").value.trim();
-  const category = document.getElementById("category").value;
-  const priority = document.getElementById("priority").value;
-  const description = document.getElementById("description").value.trim();
+  if (editId) {
+    const ticket = getTicket(editId);
+    if (!ticket || !canEditTicket(ticket)) {
+      showToast("You cannot edit this ticket.");
+      return;
+    }
 
-  if (!employeeName || !title || !category || !priority || !description) {
-    alert("Please complete all ticket fields.");
-    return;
+    ticket.title = title;
+    ticket.description = description;
+    ticket.category = category;
+    ticket.priority = priority;
+    ticket.updatedAt = nowISO();
+
+    if (isAdmin()) {
+      ticket.status = $("ticketStatus").value;
+      ticket.assignedTo = $("ticketAssignee").value;
+    }
+
+    saveTickets();
+    logActivity("Ticket Updated", `Updated ticket ${ticket.id}: ${title}`);
+
+    if (ticket.assignedTo) {
+      addNotification(ticket.assignedTo, "Ticket updated", `Ticket ${ticket.id} was updated.`, ticket.id);
+    }
+
+    showToast("Ticket updated successfully.");
+  } else {
+    const status = isAdmin() ? $("ticketStatus").value : "Open";
+    const assignedTo = isAdmin() ? $("ticketAssignee").value : "";
+
+    const ticket = {
+      id: createId(),
+      title,
+      description,
+      category,
+      priority,
+      status,
+      createdBy: currentUser.username,
+      assignedTo,
+      createdAt: nowISO(),
+      updatedAt: nowISO(),
+      comments: []
+    };
+
+    tickets.unshift(ticket);
+    saveTickets();
+    logActivity("Ticket Created", `Created ticket ${ticket.id}: ${title}`);
+
+    if (assignedTo) {
+      addNotification(assignedTo, "New ticket assigned", `Ticket ${ticket.id}: ${title}`, ticket.id);
+    }
+
+    showToast("Ticket created successfully.");
   }
 
-  const ticket = {
-    id: "TKT-" + Date.now().toString().slice(-8),
-    employeeName,
-    title,
-    category,
-    priority,
-    description,
-    status: "Open",
-    createdBy: currentUser.username,
-    assignedTo: "",
-    createdAt: getCurrentDate(),
-    updatedAt: getCurrentDate(),
-    comments: []
-  };
-
-  tickets.unshift(ticket);
-  saveTickets();
-
-  logActivity("Ticket Created", `Created ticket ${ticket.id}: ${ticket.title}`);
-
-  addNotification(
-    ticket.createdBy,
-    "Ticket Created",
-    `Your ticket ${ticket.id} has been created successfully.`,
-    ticket.id
-  );
-
-  event.target.reset();
+  resetTicketForm();
   renderAll();
+}
 
-  alert("Ticket created successfully!");
-});
+function editTicket(id) {
+  const ticket = getTicket(id);
+  if (!ticket || !canEditTicket(ticket)) {
+    showToast("You cannot edit this ticket.");
+    return;
+  }
 
-/* ==========================================
-   TICKETS
-========================================== */
+  $("editTicketId").value = ticket.id;
+  $("ticketTitle").value = ticket.title;
+  $("ticketDescription").value = ticket.description;
+  $("ticketCategory").value = ticket.category;
+  $("ticketPriority").value = ticket.priority;
+  $("ticketStatus").value = ticket.status;
+  fillTechnicianOptions(ticket.assignedTo);
+
+  $("ticketStatus").disabled = !isAdmin();
+  $("ticketAssignee").disabled = !isAdmin();
+
+  $("ticketFormHeading").textContent = "Edit Ticket";
+  $("saveTicketBtn").textContent = "Update Ticket";
+  $("cancelEditBtn").classList.remove("hidden");
+
+  navigateTo("ticketsPage");
+  $("ticketTitle").focus();
+}
+
+function deleteTicket(id) {
+  const ticket = getTicket(id);
+  if (!ticket || !isAdmin()) {
+    showToast("Only administrators can delete tickets.");
+    return;
+  }
+
+  if (!confirm(`Delete ticket ${ticket.id}? This cannot be undone.`)) return;
+
+  tickets = tickets.filter(item => String(item.id) !== String(id));
+  saveTickets();
+  logActivity("Ticket Deleted", `Deleted ticket ${id}`);
+  showToast("Ticket deleted.");
+  renderAll();
+}
+
+/* TICKET LIST */
 
 function renderTickets() {
-  const container = document.getElementById("ticketList");
-  if (!container) return;
+  const search = $("ticketSearch").value.trim().toLowerCase();
+  const status = $("statusFilter").value;
+  const priority = $("priorityFilter").value;
 
-  const search = document.getElementById("ticketSearch")?.value.toLowerCase() || "";
-  const statusFilter = document.getElementById("statusFilter")?.value || "All";
+  const filtered = visibleTickets().filter(ticket => {
+    const searchable = [
+      ticket.id, ticket.title, ticket.description, ticket.category,
+      ticket.createdBy, ticket.assignedTo
+    ].join(" ").toLowerCase();
 
-  const list = visibleTickets().filter(ticket => {
-    const matchesSearch =
-      String(ticket.id).toLowerCase().includes(search) ||
-      String(ticket.title).toLowerCase().includes(search) ||
-      String(ticket.employeeName).toLowerCase().includes(search);
-
-    const matchesStatus =
-      statusFilter === "All" || ticket.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
+    return searchable.includes(search) &&
+      (!status || ticket.status === status) &&
+      (!priority || ticket.priority === priority);
   });
 
-  if (!list.length) {
-    container.innerHTML = `<p class="empty-state">No tickets found.</p>`;
-    return;
-  }
+  $("ticketTableBody").innerHTML = filtered.map(ticket => `
+    <tr>
+      <td>${escapeHTML(ticket.id)}</td>
+      <td>${escapeHTML(ticket.title)}</td>
+      <td>${escapeHTML(ticket.category)}</td>
+      <td>${priorityBadge(ticket.priority)}</td>
+      <td>${statusBadge(ticket.status)}</td>
+      <td>${escapeHTML(ticket.createdBy)}</td>
+      <td>${escapeHTML(ticket.assignedTo || "Unassigned")}</td>
+      <td>${escapeHTML(formatDate(ticket.createdAt))}</td>
+      <td><div class="table-action">
+        <button class="view-btn" data-action="view-ticket" data-id="${escapeHTML(ticket.id)}">View</button>
+        ${canEditTicket(ticket) ? `<button class="edit-btn" data-action="edit-ticket" data-id="${escapeHTML(ticket.id)}">Edit</button>` : ""}
+        ${isAdmin() ? `<button class="delete-btn" data-action="delete-ticket" data-id="${escapeHTML(ticket.id)}">Delete</button>` : ""}
+      </div></td>
+    </tr>
+  `).join("");
 
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Employee</th>
-          <th>Title</th>
-          <th>Priority</th>
-          <th>Status</th>
-          <th>Technician</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${list.map(ticket => `
-          <tr>
-            <td>${escapeHTML(ticket.id)}</td>
-            <td>${escapeHTML(ticket.employeeName)}</td>
-            <td>${escapeHTML(ticket.title)}</td>
-            <td>${getPriorityBadge(ticket.priority)}</td>
-            <td>${getStatusBadge(ticket.status)}</td>
-            <td>${escapeHTML(ticket.assignedTo || "Unassigned")}</td>
-            <td>
-              <button class="btn btn-secondary" onclick="viewTicket('${escapeHTML(ticket.id)}')">View</button>
-              ${isAdmin() ? `
-                <button class="btn btn-primary" onclick="editTicket('${escapeHTML(ticket.id)}')">Edit</button>
-                <button class="btn btn-danger" onclick="deleteTicket('${escapeHTML(ticket.id)}')">Delete</button>
-                <button class="btn btn-secondary" onclick="assignTechnician('${escapeHTML(ticket.id)}')">Assign</button>
-              ` : ""}
-              ${canChangeTicketStatus(ticket) ? `
-                <button class="btn btn-secondary" onclick="changeTicketStatus('${escapeHTML(ticket.id)}')">Status</button>
-              ` : ""}
-            </td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
+  $("ticketEmpty").classList.toggle("hidden", filtered.length > 0);
 }
 
-document.getElementById("ticketSearch")?.addEventListener("input", renderTickets);
-document.getElementById("statusFilter")?.addEventListener("change", renderTickets);
+/* TICKET DETAILS AND COMMENTS */
 
-/* ==========================================
-   VIEW TICKET AND COMMENTS
-========================================== */
-
-function viewTicket(id) {
-  const ticket = getTicketById(id);
-
+function openTicket(id) {
+  const ticket = getTicket(id);
   if (!ticket || !canAccessTicket(ticket)) {
-    alert("Ticket not available.");
+    showToast("You cannot access this ticket.");
     return;
   }
 
-  document.getElementById("ticketModal").classList.remove("hidden");
-  document.getElementById("modalTitle").textContent = ticket.title;
+  activeTicketId = ticket.id;
 
-  renderTicketDetails(ticket);
-}
-
-function renderTicketDetails(ticket) {
-  const container = document.getElementById("ticketDetails");
-
-  container.innerHTML = `
-    <p><strong>Ticket ID:</strong> ${escapeHTML(ticket.id)}</p>
-    <p><strong>Employee:</strong> ${escapeHTML(ticket.employeeName)}</p>
-    <p><strong>Category:</strong> ${escapeHTML(ticket.category)}</p>
-    <p><strong>Priority:</strong> ${getPriorityBadge(ticket.priority)}</p>
-    <p><strong>Status:</strong> ${getStatusBadge(ticket.status)}</p>
-    <p><strong>Assigned Technician:</strong> ${escapeHTML(ticket.assignedTo || "Unassigned")}</p>
-    <p><strong>Description:</strong> ${escapeHTML(ticket.description)}</p>
-    <p><strong>Created:</strong> ${escapeHTML(formatDate(ticket.createdAt))}</p>
-
-    <hr>
-
-    <h3>Conversation History</h3>
-    <div id="commentsList">
-      ${ticket.comments.length
-        ? ticket.comments.map(comment => `
-          <div class="comment-item">
-            <strong>${escapeHTML(comment.username)}</strong>
-            ${getRoleBadge(comment.role)}
-            <p>${escapeHTML(comment.text)}</p>
-            <small>${escapeHTML(formatDate(comment.date))}</small>
-          </div>
-        `).join("")
-        : `<p class="empty-state">No comments yet.</p>`
-      }
+  $("ticketModalBody").innerHTML = `
+    <div class="ticket-detail-grid">
+      <div class="detail-item"><strong>Ticket ID</strong>${escapeHTML(ticket.id)}</div>
+      <div class="detail-item"><strong>Subject</strong>${escapeHTML(ticket.title)}</div>
+      <div class="detail-item"><strong>Category</strong>${escapeHTML(ticket.category)}</div>
+      <div class="detail-item"><strong>Priority</strong>${priorityBadge(ticket.priority)}</div>
+      <div class="detail-item"><strong>Status</strong>${statusBadge(ticket.status)}</div>
+      <div class="detail-item"><strong>Created By</strong>${escapeHTML(ticket.createdBy)}</div>
+      <div class="detail-item"><strong>Assigned To</strong>${escapeHTML(ticket.assignedTo || "Unassigned")}</div>
+      <div class="detail-item"><strong>Created</strong>${escapeHTML(formatDate(ticket.createdAt))}</div>
     </div>
-
-    <form id="commentForm">
-      <label for="commentInput">Add Comment</label>
-      <textarea id="commentInput" required placeholder="Write your message..."></textarea>
-      <button class="btn btn-primary" type="submit">Send Comment</button>
-    </form>
+    <div class="detail-item"><strong>Description</strong><p>${escapeHTML(ticket.description)}</p></div>
   `;
 
-  document.getElementById("commentForm").addEventListener("submit", event => {
-    event.preventDefault();
-
-    const text = document.getElementById("commentInput").value.trim();
-
-    if (!text) return;
-
-    addComment(ticket.id, text);
-  });
+  renderComments(ticket);
+  $("ticketModal").classList.remove("hidden");
 }
 
-function addComment(ticketId, text) {
-  const ticket = getTicketById(ticketId);
+function closeTicketModal() {
+  $("ticketModal").classList.add("hidden");
+  activeTicketId = null;
+  $("commentForm").reset();
+}
 
-  if (!ticket || !canAccessTicket(ticket)) return;
+function renderComments(ticket) {
+  const comments = ticket.comments || [];
 
+  $("commentList").innerHTML = comments.length ? comments.map(comment => `
+    <div class="comment-item">
+      <strong>${escapeHTML(comment.username)}</strong>
+      <small> · ${escapeHTML(formatDate(comment.date))}</small>
+      <p>${escapeHTML(comment.text)}</p>
+    </div>
+  `).join("") : '<p class="empty-state">No comments yet.</p>';
+}
+
+function addComment(event) {
+  event.preventDefault();
+
+  const ticket = getTicket(activeTicketId);
+  const text = $("commentText").value.trim();
+
+  if (!ticket || !canAccessTicket(ticket) || !text) return;
+
+  ticket.comments = Array.isArray(ticket.comments) ? ticket.comments : [];
   ticket.comments.push({
     id: createId(),
     username: currentUser.username,
-    role: currentUser.role,
     text,
-    date: getCurrentDate()
+    date: nowISO()
   });
 
+  ticket.updatedAt = nowISO();
   saveTickets();
+  logActivity("Comment Added", `Comment added to ticket ${ticket.id}`);
 
-  logActivity("Comment Added", `Comment added to ${ticket.id}`);
+  const recipient = isEmployee() ? ticket.assignedTo :
+    (isTechnician() ? ticket.createdBy : "");
 
-  const participants = new Set([
-    ticket.createdBy,
-    ticket.assignedTo
-  ].filter(Boolean));
+  if (recipient && recipient !== currentUser.username) {
+    addNotification(recipient, "New ticket comment", `New comment on ticket ${ticket.id}`, ticket.id);
+  }
 
-  participants.forEach(username => {
-    if (username !== currentUser.username) {
-      addNotification(
-        username,
-        "New Ticket Comment",
-        `${currentUser.username} commented on ticket ${ticket.id}.`,
-        ticket.id
-      );
-    }
-  });
-
-  renderTicketDetails(ticket);
-  renderAll();
+  $("commentText").value = "";
+  renderComments(ticket);
+  showToast("Comment added.");
 }
 
-/* ==========================================
-   EDIT TICKET
-========================================== */
+/* STATUS UPDATE */
 
-function editTicket(id) {
-  if (!isAdmin()) return;
+function updateTicketStatus(id, status) {
+  const ticket = getTicket(id);
+  if (!ticket || !canChangeStatus(ticket)) return;
 
-  const ticket = getTicketById(id);
-  if (!ticket) return;
-
-  const title = prompt("Enter ticket title:", ticket.title);
-  if (title === null || !title.trim()) return;
-
-  const description = prompt("Enter description:", ticket.description);
-  if (description === null || !description.trim()) return;
-
-  ticket.title = title.trim();
-  ticket.description = description.trim();
-  ticket.updatedAt = getCurrentDate();
-
-  saveTickets();
-
-  logActivity("Ticket Updated", `Updated ticket ${ticket.id}`);
-
-  renderAll();
-}
-
-/* ==========================================
-   DELETE TICKET
-========================================== */
-
-function deleteTicket(id) {
-  if (!isAdmin()) return;
-
-  const ticket = getTicketById(id);
-  if (!ticket) return;
-
-  if (!confirm(`Delete ticket ${ticket.id}?`)) return;
-
-  tickets = tickets.filter(item => String(item.id) !== String(id));
-
-  saveTickets();
-
-  logActivity("Ticket Deleted", `Deleted ticket ${ticket.id}`);
-
-  renderAll();
-}
-
-/* ==========================================
-   ASSIGN TECHNICIAN
-========================================== */
-
-function assignTechnician(id) {
-  if (!isAdmin()) return;
-
-  const ticket = getTicketById(id);
-  if (!ticket) return;
-
-  const technicians = getTechnicians();
-
-  if (!technicians.length) {
-    alert("No technicians available.");
-    return;
-  }
-
-  const names = technicians.map(user => user.username);
-
-  const selected = prompt(
-    "Enter technician username:\n" + names.join("\n"),
-    ticket.assignedTo || ""
-  );
-
-  if (selected === null) return;
-
-  const technician = technicians.find(
-    user => user.username.toLowerCase() === selected.trim().toLowerCase()
-  );
-
-  if (!technician) {
-    alert("Technician not found.");
-    return;
-  }
-
-  const previous = ticket.assignedTo;
-
-  ticket.assignedTo = technician.username;
-  ticket.updatedAt = getCurrentDate();
-
-  saveTickets();
-
-  logActivity(
-    "Technician Assigned",
-    `Assigned ${ticket.id} to ${technician.username}`
-  );
-
-  if (previous && previous !== technician.username) {
-    addNotification(
-      previous,
-      "Ticket Reassigned",
-      `Ticket ${ticket.id} has been reassigned.`,
-      ticket.id
-    );
-  }
-
-  addNotification(
-    technician.username,
-    "New Ticket Assigned",
-    `Ticket ${ticket.id} has been assigned to you.`,
-    ticket.id
-  );
-
-  renderAll();
-}
-
-/* ==========================================
-   CHANGE STATUS
-========================================== */
-
-function changeTicketStatus(id) {
-  const ticket = getTicketById(id);
-
-  if (!ticket || !canChangeTicketStatus(ticket)) return;
-
-  const statuses = ["Open", "In Progress", "Resolved", "Closed"];
-
-  const selected = prompt(
-    "Choose status:\n1. Open\n2. In Progress\n3. Resolved\n4. Closed",
-    ticket.status
-  );
-
-  if (selected === null) return;
-
-  let status = selected.trim();
-
-  if (/^[1-4]$/.test(status)) {
-    status = statuses[Number(status) - 1];
-  }
-
-  if (!statuses.includes(status)) {
-    alert("Invalid status.");
-    return;
-  }
-
-  const oldStatus = ticket.status;
+  const allowed = ["Open", "In Progress", "Resolved", "Closed"];
+  if (!allowed.includes(status)) return;
 
   ticket.status = status;
-  ticket.updatedAt = getCurrentDate();
-
+  ticket.updatedAt = nowISO();
   saveTickets();
 
-  logActivity(
-    "Status Changed",
-    `${ticket.id}: ${oldStatus} → ${status}`
-  );
+  logActivity("Status Updated", `Ticket ${id} status changed to ${status}`);
 
   if (ticket.createdBy !== currentUser.username) {
-    addNotification(
-      ticket.createdBy,
-      "Ticket Status Updated",
-      `${ticket.id} status changed to ${status}.`,
-      ticket.id
-    );
+    addNotification(ticket.createdBy, "Ticket status updated", `Ticket ${id} is now ${status}.`, id);
   }
 
   renderAll();
 }
 
-/* ==========================================
-   USER MANAGEMENT
-========================================== */
+/* USER MANAGEMENT */
 
-function renderUsers() {
-  const container = document.getElementById("userList");
-
-  if (!container || !isAdmin()) return;
-
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Username</th>
-          <th>Role</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${users.map(user => `
-          <tr>
-            <td>${escapeHTML(user.username)}</td>
-            <td>${getRoleBadge(user.role)}</td>
-            <td>
-              ${user.username !== "admin" ? `
-                <button class="btn btn-danger"
-                  onclick="deleteUser('${escapeHTML(user.username)}')">
-                  Delete
-                </button>
-              ` : "Protected"}
-            </td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
+function resetUserForm() {
+  $("userForm").reset();
+  $("editUserId").value = "";
+  $("userFormHeading").textContent = "Add New User";
+  $("saveUserBtn").textContent = "Add User";
+  $("newPassword").required = true;
+  $("newPassword").placeholder = "";
+  $("cancelUserEditBtn").classList.add("hidden");
 }
 
-document.getElementById("userForm")?.addEventListener("submit", event => {
+function saveUser(event) {
   event.preventDefault();
-
   if (!isAdmin()) return;
 
-  const username = document.getElementById("newUsername").value.trim();
-  const password = document.getElementById("newPassword").value;
-  const role = document.getElementById("newRole").value;
+  const editId = $("editUserId").value;
+  const username = $("newUsername").value.trim();
+  const password = $("newPassword").value;
+  const role = $("newRole").value;
 
-  if (!username || !password) {
-    alert("Complete all user fields.");
+  if (!username || (!editId && !password)) return;
+
+  const duplicate = users.some(user =>
+    user.username.toLowerCase() === username.toLowerCase() &&
+    String(user.id) !== String(editId)
+  );
+
+  if (duplicate) {
+    showToast("That username already exists.");
     return;
   }
 
-  if (users.some(user =>
-    user.username.toLowerCase() === username.toLowerCase()
-  )) {
-    alert("Username already exists.");
-    return;
-  }
+  if (editId) {
+    const user = users.find(item => String(item.id) === String(editId));
+    if (!user) return;
 
-  if (!["employee", "technician"].includes(role)) {
-    alert("Choose a valid role.");
-    return;
-  }
-
-  users.push({ username, password, role });
-
-  saveUsers();
-
-  logActivity("User Created", `Created ${role} account: ${username}`);
-
-  event.target.reset();
-  renderUsers();
-});
-
-function deleteUser(username) {
-  if (!isAdmin() || username === "admin") return;
-
-  if (!confirm(`Delete user ${username}?`)) return;
-
-  users = users.filter(user => user.username !== username);
-
-  saveUsers();
-
-  logActivity("User Deleted", `Deleted user ${username}`);
-
-  renderUsers();
-}
-
-/* ==========================================
-   ACTIVITY LOG
-========================================== */
-
-function renderActivities() {
-  const container = document.getElementById("activityList");
-
-  if (!container) return;
-
-  const search = document.getElementById("activitySearch")?.value.toLowerCase() || "";
-
-  const list = activities.filter(item => {
-    if (!isAdmin() && item.username !== currentUser?.username) {
-      return false;
+    if (user.username === currentUser.username && role !== "admin") {
+      showToast("You cannot remove your own administrator role.");
+      return;
     }
 
-    return (
-      String(item.username).toLowerCase().includes(search) ||
-      String(item.action).toLowerCase().includes(search) ||
-      String(item.details).toLowerCase().includes(search)
-    );
-  });
+    const oldUsername = user.username;
+    user.username = username;
+    user.role = role;
+    if (password) user.password = password;
 
-  if (!list.length) {
-    container.innerHTML = `<p class="empty-state">No activity found.</p>`;
+    tickets.forEach(ticket => {
+      if (ticket.createdBy === oldUsername) ticket.createdBy = username;
+      if (ticket.assignedTo === oldUsername) ticket.assignedTo = username;
+    });
+
+    notifications.forEach(item => {
+      if (item.username === oldUsername) item.username = username;
+    });
+
+    if (currentUser.username === oldUsername) {
+      currentUser.username = username;
+      currentUser.role = role;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+    }
+
+    logActivity("User Updated", `Updated user ${username}`);
+    showToast("User updated.");
+  } else {
+    users.push({
+      id: createId(),
+      username,
+      password,
+      role
+    });
+
+    logActivity("User Created", `Created ${role} account: ${username}`);
+    showToast("User created.");
+  }
+
+  saveUsers();
+  saveTickets();
+  saveNotifications();
+  resetUserForm();
+  renderAll();
+  showApplication();
+}
+
+function editUser(id) {
+  if (!isAdmin()) return;
+
+  const user = users.find(item => String(item.id) === String(id));
+  if (!user) return;
+
+  $("editUserId").value = user.id;
+  $("newUsername").value = user.username;
+  $("newPassword").value = "";
+  $("newPassword").required = false;
+  $("newPassword").placeholder = "Leave blank to keep current password";
+  $("newRole").value = user.role;
+  $("userFormHeading").textContent = "Edit User";
+  $("saveUserBtn").textContent = "Update User";
+  $("cancelUserEditBtn").classList.remove("hidden");
+  navigateTo("usersPage");
+}
+
+function deleteUser(id) {
+  if (!isAdmin()) return;
+
+  const user = users.find(item => String(item.id) === String(id));
+  if (!user) return;
+
+  if (user.username === currentUser.username) {
+    showToast("You cannot delete your own account.");
     return;
   }
 
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>User</th>
-          <th>Role</th>
-          <th>Action</th>
-          <th>Details</th>
-          <th>Date</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${list.map(item => `
-          <tr>
-            <td>${escapeHTML(item.username)}</td>
-            <td>${getRoleBadge(item.role)}</td>
-            <td>${escapeHTML(item.action)}</td>
-            <td>${escapeHTML(item.details)}</td>
-            <td>${escapeHTML(formatDate(item.date))}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
+  if (user.username === "admin") {
+    showToast("The default admin account cannot be deleted.");
+    return;
+  }
+
+  if (!confirm(`Delete user ${user.username}?`)) return;
+
+  users = users.filter(item => String(item.id) !== String(id));
+  tickets.forEach(ticket => {
+    if (ticket.assignedTo === user.username) ticket.assignedTo = "";
+  });
+
+  notifications = notifications.filter(item => item.username !== user.username);
+
+  saveUsers();
+  saveTickets();
+  saveNotifications();
+  logActivity("User Deleted", `Deleted user ${user.username}`);
+  showToast("User deleted.");
+  renderAll();
 }
 
-document.getElementById("activitySearch")
-  ?.addEventListener("input", renderActivities);
+function renderUsers() {
+  if (!isAdmin()) return;
 
-/* ==========================================
-   LESSON 27 - REPORTS & ANALYTICS
-========================================== */
+  $("userTableBody").innerHTML = users.map(user => `
+    <tr>
+      <td>${escapeHTML(user.username)}</td>
+      <td>${roleBadge(user.role)}</td>
+      <td><div class="table-action">
+        <button class="edit-btn" data-action="edit-user" data-id="${escapeHTML(user.id)}">Edit</button>
+        ${user.username !== "admin" ? `<button class="delete-btn" data-action="delete-user" data-id="${escapeHTML(user.id)}">Delete</button>` : ""}
+      </div></td>
+    </tr>
+  `).join("");
+}
+
+/* ACTIVITY LOG */
+
+function renderActivities() {
+  const search = $("activitySearch").value.trim().toLowerCase();
+
+  const filtered = activities.filter(item => {
+    if (!isAdmin() && item.username !== currentUser.username) return false;
+
+    const content = [
+      item.username, item.role, item.action, item.details
+    ].join(" ").toLowerCase();
+
+    return content.includes(search);
+  });
+
+  $("activityTableBody").innerHTML = filtered.map(item => `
+    <tr>
+      <td>${escapeHTML(item.username)}</td>
+      <td>${roleBadge(item.role)}</td>
+      <td>${escapeHTML(item.action)}</td>
+      <td>${escapeHTML(item.details)}</td>
+      <td>${escapeHTML(formatDate(item.date))}</td>
+    </tr>
+  `).join("");
+
+  $("activityEmpty").classList.toggle("hidden", filtered.length > 0);
+}
+
+/* REPORTS */
+
+let reportData = [];
 
 function getReportTickets() {
-  const startValue = document.getElementById("reportStartDate")?.value;
-  const endValue = document.getElementById("reportEndDate")?.value;
+  const startValue = $("reportStartDate").value;
+  const endValue = $("reportEndDate").value;
 
-  let start = null;
-  let end = null;
-
-  if (startValue) {
-    start = new Date(startValue + "T00:00:00");
+  if (startValue && endValue && startValue > endValue) {
+    showToast("Start date cannot be after end date.");
+    return null;
   }
 
-  if (endValue) {
-    end = new Date(endValue + "T23:59:59.999");
-  }
+  const start = startValue ? new Date(`${startValue}T00:00:00`) : null;
+  const end = endValue ? new Date(`${endValue}T23:59:59.999`) : null;
 
   return visibleTickets().filter(ticket => {
     const date = new Date(ticket.createdAt);
-
     if (Number.isNaN(date.getTime())) return false;
-    if (start && date < start) return false;
-    if (end && date > end) return false;
-
-    return true;
+    return (!start || date >= start) && (!end || date <= end);
   });
 }
 
-function generateReports() {
-  if (!isAdmin()) return;
+function renderReportBreakdown(containerId, values, total) {
+  const container = $(containerId);
 
-  const list = getReportTickets();
+  container.innerHTML = values.map(item => {
+    const percent = total ? Math.round(item.count / total * 100) : 0;
 
-  const total = list.length;
-  const open = list.filter(t => t.status === "Open").length;
-  const progress = list.filter(t => t.status === "In Progress").length;
-  const resolved = list.filter(t => t.status === "Resolved").length;
-  const closed = list.filter(t => t.status === "Closed").length;
-
-  document.getElementById("reportTotal").textContent = total;
-  document.getElementById("reportOpen").textContent = open;
-  document.getElementById("reportProgress").textContent = progress;
-  document.getElementById("reportResolved").textContent = resolved;
-  document.getElementById("reportClosed").textContent = closed;
-
-  renderMonthlyReport(list);
-  renderPriorityReport(list);
-  renderStatusReport(list);
-  renderEmployeeReport(list);
-  renderTechnicianReport(list);
+    return `
+      <div class="report-line">
+        <div class="report-line-head">
+          <span>${escapeHTML(item.label)}</span>
+          <strong>${item.count} (${percent}%)</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill completion-fill" style="width:${percent}%"></div>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
-function renderMonthlyReport(list) {
-  const container = document.getElementById("monthlyReport");
-  if (!container) return;
+function generateReports() {
+  const data = getReportTickets();
+  if (!data) return;
 
+  reportData = data;
+
+  const count = status => data.filter(ticket => ticket.status === status).length;
+
+  $("reportTotal").textContent = data.length;
+  $("reportOpen").textContent = count("Open");
+  $("reportProgress").textContent = count("In Progress");
+  $("reportResolved").textContent = count("Resolved");
+  $("reportClosed").textContent = count("Closed");
+
+  const priorities = ["Critical", "High", "Medium", "Low"];
+  renderReportBreakdown(
+    "reportPriority",
+    priorities.map(label => ({
+      label,
+      count: data.filter(ticket => ticket.priority === label).length
+    })),
+    data.length
+  );
+
+  const statuses = ["Open", "In Progress", "Resolved", "Closed"];
+  renderReportBreakdown(
+    "reportStatus",
+    statuses.map(label => ({
+      label,
+      count: data.filter(ticket => ticket.status === label).length
+    })),
+    data.length
+  );
+
+  renderMonthlyReport(data);
+  renderEmployeeReport(data);
+  renderTechnicianReport(data);
+}
+
+function renderMonthlyReport(data) {
   const months = [];
 
   for (let i = 5; i >= 0; i--) {
@@ -1275,287 +1038,153 @@ function renderMonthlyReport(list) {
     date.setDate(1);
     date.setMonth(date.getMonth() - i);
 
-    months.push({
-      key: `${date.getFullYear()}-${date.getMonth()}`,
-      label: date.toLocaleString("default", { month: "short", year: "numeric" }),
-      count: 0
-    });
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const label = date.toLocaleString(undefined, { month: "short" });
+
+    const count = data.filter(ticket => {
+      const created = new Date(ticket.createdAt);
+      return created.getFullYear() === year && created.getMonth() === month;
+    }).length;
+
+    months.push({ label, count });
   }
-
-  list.forEach(ticket => {
-    const date = new Date(ticket.createdAt);
-    const key = `${date.getFullYear()}-${date.getMonth()}`;
-
-    const month = months.find(item => item.key === key);
-    if (month) month.count++;
-  });
 
   const max = Math.max(1, ...months.map(item => item.count));
 
-  container.innerHTML = months.map(month => `
-    <div class="report-bar-item">
-      <span>${escapeHTML(month.label)}</span>
-      <div class="report-bar-track">
-        <div class="report-bar-fill"
-             style="width:${month.count / max * 100}%"></div>
+  $("monthlyReport").innerHTML = months.map(item => `
+    <div class="month-row">
+      <span>${escapeHTML(item.label)}</span>
+      <div class="month-track">
+        <div class="month-bar" style="width:${item.count / max * 100}%"></div>
       </div>
-      <strong>${month.count}</strong>
+      <strong>${item.count}</strong>
     </div>
   `).join("");
 }
 
-function renderPriorityReport(list) {
-  const container = document.getElementById("priorityReport");
-  if (!container) return;
-
-  const priorities = ["Critical", "High", "Medium", "Low"];
-
-  container.innerHTML = `
-    <table>
-      <thead><tr><th>Priority</th><th>Tickets</th><th>Percentage</th></tr></thead>
-      <tbody>
-        ${priorities.map(priority => {
-          const count = list.filter(t => t.priority === priority).length;
-          const percentage = list.length
-            ? Math.round(count / list.length * 100)
-            : 0;
-
-          return `
-            <tr>
-              <td>${getPriorityBadge(priority)}</td>
-              <td>${count}</td>
-              <td>${percentage}%</td>
-            </tr>
-          `;
-        }).join("")}
-      </tbody>
-    </table>
-  `;
-}
-
-function renderStatusReport(list) {
-  const container = document.getElementById("statusReport");
-  if (!container) return;
-
-  const statuses = ["Open", "In Progress", "Resolved", "Closed"];
-
-  container.innerHTML = `
-    <table>
-      <thead><tr><th>Status</th><th>Tickets</th></tr></thead>
-      <tbody>
-        ${statuses.map(status => `
-          <tr>
-            <td>${getStatusBadge(status)}</td>
-            <td>${list.filter(t => t.status === status).length}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
-}
-
-function renderEmployeeReport(list) {
-  const container = document.getElementById("employeeReport");
-  if (!container) return;
+function renderEmployeeReport(data) {
+  if (!isAdmin()) return;
 
   const employees = users.filter(user => user.role === "employee");
 
-  container.innerHTML = `
-    <table>
-      <thead><tr><th>Employee</th><th>Tickets Created</th><th>Resolved</th></tr></thead>
-      <tbody>
-        ${employees.map(employee => {
-          const employeeTickets = list.filter(
-            ticket => ticket.createdBy === employee.username
-          );
+  $("employeeReport").innerHTML = employees.map(user => {
+    const own = data.filter(ticket => ticket.createdBy === user.username);
 
-          const completed = employeeTickets.filter(
-            ticket => ["Resolved", "Closed"].includes(ticket.status)
-          ).length;
-
-          return `
-            <tr>
-              <td>${escapeHTML(employee.username)}</td>
-              <td>${employeeTickets.length}</td>
-              <td>${completed}</td>
-            </tr>
-          `;
-        }).join("")}
-      </tbody>
-    </table>
-  `;
+    return `
+      <tr>
+        <td>${escapeHTML(user.username)}</td>
+        <td>${own.length}</td>
+        <td>${own.filter(ticket => ticket.status === "Open").length}</td>
+        <td>${own.filter(ticket => ticket.status === "Resolved" || ticket.status === "Closed").length}</td>
+      </tr>
+    `;
+  }).join("") || '<tr><td colspan="4">No employee data.</td></tr>';
 }
 
-function renderTechnicianReport(list) {
-  const container = document.getElementById("technicianReport");
-  if (!container) return;
-
-  const technicians = getTechnicians();
-
-  container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Technician</th>
-          <th>Assigned</th>
-          <th>Completed</th>
-          <th>Active</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${technicians.map(technician => {
-          const assigned = list.filter(
-            ticket => ticket.assignedTo === technician.username
-          );
-
-          const completed = assigned.filter(
-            ticket => ["Resolved", "Closed"].includes(ticket.status)
-          ).length;
-
-          const active = assigned.length - completed;
-
-          return `
-            <tr>
-              <td>${escapeHTML(technician.username)}</td>
-              <td>${assigned.length}</td>
-              <td>${completed}</td>
-              <td>${active}</td>
-            </tr>
-          `;
-        }).join("")}
-      </tbody>
-    </table>
-  `;
-}
-
-/* ==========================================
-   REPORT FILTERS
-========================================== */
-
-document.getElementById("generateReportBtn")
-  ?.addEventListener("click", generateReports);
-
-/* ==========================================
-   EXPORT REPORT CSV
-========================================== */
-
-function exportReportsCSV() {
+function renderTechnicianReport(data) {
   if (!isAdmin()) return;
 
-  const list = getReportTickets();
+  const technicians = users.filter(user => user.role === "technician");
 
-  const rows = [
-    ["Ticket ID", "Employee", "Title", "Category", "Priority", "Status", "Technician", "Created Date"]
-  ];
+  $("technicianReport").innerHTML = technicians.map(user => {
+    const assigned = data.filter(ticket => ticket.assignedTo === user.username);
+    const active = assigned.filter(ticket =>
+      ticket.status === "Open" || ticket.status === "In Progress"
+    ).length;
 
-  list.forEach(ticket => {
-    rows.push([
-      ticket.id,
-      ticket.employeeName,
-      ticket.title,
-      ticket.category,
-      ticket.priority,
-      ticket.status,
-      ticket.assignedTo || "Unassigned",
-      formatDate(ticket.createdAt)
-    ]);
-  });
+    const completed = assigned.filter(ticket =>
+      ticket.status === "Resolved" || ticket.status === "Closed"
+    ).length;
 
-  const csv = rows.map(row =>
-    row.map(value =>
-      `"${String(value ?? "").replace(/"/g, '""')}"`
-    ).join(",")
-  ).join("\n");
-
-  downloadFile(
-    csv,
-    "IT-Help-Desk-Reports.csv",
-    "text/csv;charset=utf-8;"
-  );
+    return `
+      <tr>
+        <td>${escapeHTML(user.username)}</td>
+        <td>${assigned.length}</td>
+        <td>${active}</td>
+        <td>${completed}</td>
+      </tr>
+    `;
+  }).join("") || '<tr><td colspan="4">No technician data.</td></tr>';
 }
 
-document.getElementById("exportReportBtn")
-  ?.addEventListener("click", exportReportsCSV);
+/* CSV EXPORT */
 
-/* ==========================================
-   PRINT REPORT
-========================================== */
-
-document.getElementById("printReportBtn")
-  ?.addEventListener("click", () => {
-    if (!isAdmin()) return;
-    window.print();
-  });
-
-/* ==========================================
-   CSV EXPORT - TICKETS
-========================================== */
-
-function exportTicketsCSV() {
-  const list = visibleTickets();
-
-  const rows = [
-    ["Ticket ID", "Employee", "Title", "Category", "Priority", "Status", "Technician", "Created"]
-  ];
-
-  list.forEach(ticket => {
-    rows.push([
-      ticket.id,
-      ticket.employeeName,
-      ticket.title,
-      ticket.category,
-      ticket.priority,
-      ticket.status,
-      ticket.assignedTo || "Unassigned",
-      formatDate(ticket.createdAt)
-    ]);
-  });
+function downloadCSV(filename, rows) {
+  if (!rows.length) {
+    showToast("There is no data to export.");
+    return;
+  }
 
   const csv = rows.map(row =>
-    row.map(value =>
-      `"${String(value ?? "").replace(/"/g, '""')}"`
-    ).join(",")
-  ).join("\n");
+    row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")
+  ).join("\r\n");
 
-  downloadFile(csv, "IT-Help-Desk-Tickets.csv", "text/csv;charset=utf-8;");
-}
+  const blob = new Blob(["\uFEFF" + csv], {
+    type: "text/csv;charset=utf-8;"
+  });
 
-document.getElementById("exportBtn")
-  ?.addEventListener("click", exportTicketsCSV);
-
-/* ==========================================
-   BACKUP AND RESTORE
-========================================== */
-
-function downloadFile(content, filename, type) {
-  const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
-
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
-
   document.body.appendChild(link);
   link.click();
   link.remove();
-
   URL.revokeObjectURL(url);
 }
 
+function exportTickets() {
+  const rows = [
+    ["ID", "Subject", "Description", "Category", "Priority", "Status", "Created By", "Assigned To", "Created At"],
+    ...visibleTickets().map(ticket => [
+      ticket.id, ticket.title, ticket.description, ticket.category,
+      ticket.priority, ticket.status, ticket.createdBy,
+      ticket.assignedTo, ticket.createdAt
+    ])
+  ];
+
+  downloadCSV("it-help-desk-tickets.csv", rows);
+}
+
+function exportReports() {
+  const rows = [
+    ["ID", "Subject", "Category", "Priority", "Status", "Created By", "Assigned To", "Created At"],
+    ...reportData.map(ticket => [
+      ticket.id, ticket.title, ticket.category, ticket.priority,
+      ticket.status, ticket.createdBy, ticket.assignedTo, ticket.createdAt
+    ])
+  ];
+
+  downloadCSV("it-help-desk-report.csv", rows);
+}
+
+/* BACKUP AND RESTORE */
+
 function backupData() {
   const backup = {
+    application: "IT Help Desk Management System",
+    version: 1,
+    exportedAt: nowISO(),
     tickets,
     activities,
     users,
-    notifications,
-    backupDate: getCurrentDate()
+    notifications
   };
 
-  downloadFile(
-    JSON.stringify(backup, null, 2),
-    "IT-Help-Desk-Backup.json",
-    "application/json"
-  );
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+    type: "application/json"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "it-help-desk-backup.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast("Backup downloaded.");
 }
 
 function restoreData(event) {
@@ -1566,55 +1195,43 @@ function restoreData(event) {
 
   reader.onload = () => {
     try {
-      const data = JSON.parse(reader.result);
+      const backup = JSON.parse(reader.result);
 
-      if (
-        !Array.isArray(data.tickets) ||
-        !Array.isArray(data.users)
-      ) {
-        throw new Error("Invalid backup file.");
+      if (!backup || !Array.isArray(backup.tickets) ||
+          !Array.isArray(backup.users)) {
+        throw new Error("Invalid backup format.");
       }
 
-      if (!confirm("Restore this backup? Current saved data will be replaced.")) {
+      if (!confirm("Restore this backup? Current browser data will be replaced.")) {
         event.target.value = "";
         return;
       }
 
-      tickets = data.tickets;
-      activities = Array.isArray(data.activities) ? data.activities : [];
-      users = data.users;
-      notifications = Array.isArray(data.notifications)
-        ? data.notifications
-        : [];
-
-      tickets.forEach(ticket => {
-        if (!Array.isArray(ticket.comments)) ticket.comments = [];
-        if (!ticket.status) ticket.status = "Open";
-        if (!ticket.assignedTo) ticket.assignedTo = "";
-      });
-
-      initializeUsers();
+      tickets = backup.tickets;
+      users = backup.users;
+      activities = Array.isArray(backup.activities) ? backup.activities : [];
+      notifications = Array.isArray(backup.notifications) ? backup.notifications : [];
 
       saveTickets();
-      saveActivities();
       saveUsers();
+      saveActivities();
       saveNotifications();
 
-      const sessionUser = users.find(user =>
-        user.username === currentUser?.username &&
-        user.role === currentUser?.role
-      );
-
-      if (!sessionUser) {
+      if (!getUser(currentUser.username)) {
         logout();
-        alert("Backup restored. Please log in again.");
+        showToast("Your previous account is not in this backup. Please log in again.");
         return;
       }
 
+      currentUser.role = getUser(currentUser.username).role;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+
+      showApplication();
       renderAll();
-      alert("Backup restored successfully!");
+      showToast("Backup restored successfully.");
     } catch (error) {
-      alert("Could not restore backup: " + error.message);
+      console.error(error);
+      showToast("Invalid backup file.");
     }
 
     event.target.value = "";
@@ -1623,38 +1240,138 @@ function restoreData(event) {
   reader.readAsText(file);
 }
 
-document.getElementById("backupBtn")
-  ?.addEventListener("click", backupData);
+/* RENDER ALL */
 
-document.getElementById("restoreInput")
-  ?.addEventListener("change", restoreData);
+function renderAll() {
+  renderDashboard();
+  renderTickets();
+  if (isAdmin()) renderUsers();
+  renderActivities();
+  generateReports();
+  renderNotifications();
+}
 
-/* ==========================================
-   MODAL EVENTS
-========================================== */
+/* EVENT LISTENERS */
 
-document.getElementById("closeModal")?.addEventListener("click", () => {
-  document.getElementById("ticketModal").classList.add("hidden");
-});
+function setupEvents() {
+  $("loginForm").addEventListener("submit", login);
 
-document.getElementById("ticketModal")?.addEventListener("click", event => {
-  if (event.target.id === "ticketModal") {
-    event.currentTarget.classList.add("hidden");
-  }
-});
+  $("togglePassword").addEventListener("click", () => {
+    const input = $("loginPassword");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    $("togglePassword").textContent = show ? "Hide" : "Show";
+  });
 
-/* ==========================================
-   INITIALIZE APPLICATION
-========================================== */
+  $("logoutBtn").addEventListener("click", logout);
+
+  document.querySelectorAll(".nav-btn").forEach(button => {
+    button.addEventListener("click", () => navigateTo(button.dataset.page));
+  });
+
+  $("ticketForm").addEventListener("submit", saveTicket);
+  $("cancelEditBtn").addEventListener("click", resetTicketForm);
+
+  $("ticketSearch").addEventListener("input", renderTickets);
+  $("statusFilter").addEventListener("change", renderTickets);
+  $("priorityFilter").addEventListener("change", renderTickets);
+
+  $("ticketTableBody").addEventListener("click", event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+
+    const { action, id } = button.dataset;
+
+    if (action === "view-ticket") openTicket(id);
+    if (action === "edit-ticket") editTicket(id);
+    if (action === "delete-ticket") deleteTicket(id);
+  });
+
+  $("closeTicketModal").addEventListener("click", closeTicketModal);
+
+  $("ticketModal").addEventListener("click", event => {
+    if (event.target === $("ticketModal")) closeTicketModal();
+  });
+
+  $("commentForm").addEventListener("submit", addComment);
+
+  $("userForm").addEventListener("submit", saveUser);
+  $("cancelUserEditBtn").addEventListener("click", resetUserForm);
+
+  $("userTableBody").addEventListener("click", event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+
+    if (button.dataset.action === "edit-user") editUser(button.dataset.id);
+    if (button.dataset.action === "delete-user") deleteUser(button.dataset.id);
+  });
+
+  $("activitySearch").addEventListener("input", renderActivities);
+
+  $("notificationBtn").addEventListener("click", () => {
+    $("notificationPanel").classList.toggle("hidden");
+    renderNotifications();
+  });
+
+  $("closeNotifications").addEventListener("click", () => {
+    $("notificationPanel").classList.add("hidden");
+  });
+
+  $("markAllReadBtn").addEventListener("click", markAllNotificationsRead);
+
+  $("clearNotificationsBtn").addEventListener("click", () => {
+    if (!confirm("Clear all your notifications?")) return;
+
+    notifications = notifications.filter(item =>
+      item.username !== currentUser.username
+    );
+
+    saveNotifications();
+    renderNotifications();
+    showToast("Notifications cleared.");
+  });
+
+  $("notificationList").addEventListener("click", event => {
+    const button = event.target.closest("[data-action='open-notification']");
+    if (!button) return;
+
+    $("notificationPanel").classList.add("hidden");
+    openTicket(button.dataset.id);
+  });
+
+  $("exportTicketsBtn").addEventListener("click", exportTickets);
+  $("backupBtn").addEventListener("click", backupData);
+  $("restoreBtn").addEventListener("click", () => $("restoreFile").click());
+  $("restoreFile").addEventListener("change", restoreData);
+
+  $("generateReportBtn").addEventListener("click", generateReports);
+  $("exportReportBtn").addEventListener("click", exportReports);
+  $("printReportBtn").addEventListener("click", () => {
+    navigateTo("reportsPage");
+    window.print();
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      if (!$("ticketModal").classList.contains("hidden")) closeTicketModal();
+      $("notificationPanel").classList.add("hidden");
+    }
+  });
+}
+
+/* INITIALIZATION */
 
 function initializeApplication() {
   loadData();
   initializeUsers();
+  setupEvents();
 
-  document.getElementById("appScreen").classList.add("hidden");
-  document.getElementById("loginScreen").classList.remove("hidden");
-
-  restoreSession();
+  if (restoreSession()) {
+    showApplication();
+  } else {
+    $("loginScreen").classList.remove("hidden");
+    $("appScreen").classList.add("hidden");
+  }
 }
 
-initializeApplication();
+document.addEventListener("DOMContentLoaded", initializeApplication);
