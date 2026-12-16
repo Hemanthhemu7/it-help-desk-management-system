@@ -906,3 +906,315 @@ tbody tr:hover {
     padding: 16px;
   }
 }
+
+/* =====================================
+   LESSON 19 – UI/UX POLISH
+   Additive overrides: keeps existing HTML
+   selectors and JavaScript functionality.
+===================================== */
+
+:root {
+  --shadow: 0 8px 24px rgba(25, 45, 80, 0.07);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+.nav-link:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(53, 109, 243, 0.35);
+  outline-offset: 2px;
+}
+
+.stat-card,
+.panel {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.stat-card:hover {
+  box-shadow: 0 11px 28px rgba(25, 45, 80, 0.09);
+  transform: translateY(-2px);
+}
+
+.panel {
+  border-radius: 15px;
+}
+
+.section-heading {
+  align-items: flex-start;
+}
+
+.primary-btn,
+.secondary-btn,
+.action-btn,
+.modal-close {
+  min-height: 40px;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.primary-btn:hover,
+.secondary-btn:hover,
+.action-btn:hover {
+  box-shadow: 0 4px 12px rgba(35, 70, 130, 0.12);
+}
+
+input,
+select,
+textarea {
+  min-height: 44px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+textarea {
+  min-height: 110px;
+}
+
+.table-container {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c5cfdf #f3f6fb;
+}
+
+.table-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.table-container::-webkit-scrollbar-track {
+  background: #f3f6fb;
+  border-radius: 20px;
+}
+
+.table-container::-webkit-scrollbar-thumb {
+  background: #c5cfdf;
+  border-radius: 20px;
+}
+
+tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.badge {
+  line-height: 1.35;
+}
+
+@media (min-width: 1200px) {
+  .page-content {
+    padding: 32px 36px;
+  }
+
+  .stats-grid {
+    gap: 18px;
+  }
+
+  .stat-card {
+    padding: 21px;
+  }
+}
+
+@media (max-width: 700px) {
+  body {
+    overflow-x: hidden;
+  }
+
+  .sidebar {
+    padding: 12px 13px 10px;
+  }
+
+  .brand {
+    gap: 10px;
+    padding: 0 5px 12px;
+  }
+
+  .brand-icon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+  }
+
+  .navigation {
+    margin: 0 -2px;
+    padding: 12px 2px 5px;
+    scrollbar-width: none;
+  }
+
+  .navigation::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-link {
+    min-height: 40px;
+    gap: 7px;
+    padding: 9px 11px;
+    white-space: nowrap;
+  }
+
+  .topbar {
+    gap: 10px;
+    padding: 15px 14px;
+  }
+
+  .topbar p {
+    max-width: 240px;
+  }
+
+  .page-content {
+    width: 100%;
+    padding: 20px 12px 24px;
+  }
+
+  section {
+    margin-bottom: 22px;
+  }
+
+  .section-heading {
+    margin-bottom: 14px;
+  }
+
+  .stats-grid {
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 13px 12px;
+    border-radius: 12px;
+  }
+
+  .stat-card > strong {
+    font-size: 26px;
+  }
+
+  .stat-card > small {
+    line-height: 1.4;
+  }
+
+  .stat-icon {
+    width: 29px;
+    height: 29px;
+    flex: 0 0 29px;
+  }
+
+  .panel {
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+
+  .analytics-grid {
+    gap: 13px;
+  }
+
+  .analytics-grid .panel {
+    min-height: 0;
+  }
+
+  .priority-row {
+    margin-bottom: 13px;
+  }
+
+  .completion-display {
+    margin: 18px 0 13px;
+  }
+
+  .completion-display strong {
+    font-size: 38px;
+  }
+
+  .form-grid {
+    gap: 14px;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    min-height: 44px;
+  }
+
+  .toolbar {
+    gap: 10px;
+  }
+
+  .search-box {
+    min-height: 44px;
+  }
+
+  .search-box input {
+    min-height: 42px;
+  }
+
+  .table-container {
+    max-width: 100%;
+    border-radius: 9px;
+  }
+
+  table {
+    min-width: 760px;
+  }
+
+  th,
+  td {
+    padding: 12px 10px;
+  }
+
+  .footer {
+    gap: 5px;
+    line-height: 1.6;
+  }
+}
+
+@media (max-width: 380px) {
+  .page-content {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-card {
+    padding: 12px 10px;
+  }
+
+  .stat-top {
+    font-size: 10px;
+  }
+
+  .section-heading h2 {
+    font-size: 16px;
+  }
+
+  .nav-link {
+    font-size: 10px;
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
