@@ -1,17 +1,47 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101b35">
-  <meta name="description" content="Professional IT Help Desk Management System">
-  <title>IT Help Desk | Admin Dashboard</title>
+  <title>IT Help Desk Management System</title>
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
 <body>
 
-<div class="app-layout">
+<!-- LOGIN PAGE -->
+<section id="loginPage" class="login-page">
+  <div class="login-card">
+    <div class="login-logo">IT</div>
+    <h1>HelpDesk Portal</h1>
+    <p class="muted">Sign in to your administrator account</p>
+
+    <form id="loginForm">
+      <label for="loginUsername">Username</label>
+      <input id="loginUsername" type="text"
+        placeholder="Enter username" autocomplete="username" required>
+
+      <label for="loginPassword">Password</label>
+      <div class="password-wrap">
+        <input id="loginPassword" type="password"
+          placeholder="Enter password" autocomplete="current-password" required>
+        <button type="button" id="togglePassword" class="show-password">
+          Show
+        </button>
+      </div>
+
+      <p id="loginMessage" class="login-message" role="alert"></p>
+      <button type="submit" class="primary-btn login-button">Login</button>
+    </form>
+
+    <p class="demo-note">Learning demo account: admin / admin123</p>
+  </div>
+</section>
+
+<!-- APPLICATION -->
+<div id="appLayout" class="app-layout hidden">
 
   <aside class="sidebar">
     <div class="brand">
@@ -23,26 +53,24 @@
     </div>
 
     <div class="sidebar-label">MAIN MENU</div>
-
     <nav class="navigation">
-      <a href="#dashboard" class="nav-link active"><span>▦</span> Dashboard</a>
-      <a href="#create-ticket" class="nav-link"><span>＋</span> Create Ticket</a>
-      <a href="#all-tickets" class="nav-link"><span>▤</span> All Tickets</a>
-      <a href="#analytics" class="nav-link"><span>▥</span> Analytics</a>
-      <a href="#activity-log" class="nav-link"><span>◷</span> Activity Log</a>
+      <a href="#dashboard" class="nav-link active">▦ Dashboard</a>
+      <a href="#create-ticket" class="nav-link">＋ Create Ticket</a>
+      <a href="#all-tickets" class="nav-link">▤ All Tickets</a>
+      <a href="#analytics" class="nav-link">▥ Analytics</a>
+      <a href="#activity-log" class="nav-link">◷ Activity Log</a>
     </nav>
 
     <div class="sidebar-bottom">
       <div class="admin-avatar">A</div>
-      <div>
-        <strong>Administrator</strong>
+      <div class="admin-info">
+        <strong id="sidebarUsername">Administrator</strong>
         <small>Help Desk Admin</small>
       </div>
     </div>
   </aside>
 
   <main class="main-content">
-
     <header class="topbar">
       <div>
         <h1>IT Help Desk Dashboard</h1>
@@ -50,12 +78,14 @@
       </div>
       <div class="topbar-right">
         <span class="online-indicator">System Online</span>
-        <div class="profile-circle">A</div>
+        <span id="welcomeUser" class="welcome-user">Admin</span>
+        <button id="logoutBtn" class="logout-btn">Logout ↗</button>
       </div>
     </header>
 
     <div class="page-content">
 
+      <!-- DASHBOARD -->
       <section id="dashboard">
         <div class="section-heading">
           <div>
@@ -66,37 +96,34 @@
 
         <div class="stats-grid">
           <article class="stat-card blue-card">
-            <div class="stat-top"><span>Total Tickets</span><span class="stat-icon">▤</span></div>
+            <div class="stat-top"><span>Total Tickets</span><span>▤</span></div>
             <strong id="totalCount">0</strong>
             <small>All support requests</small>
           </article>
-
           <article class="stat-card orange-card">
-            <div class="stat-top"><span>Open Tickets</span><span class="stat-icon">◷</span></div>
+            <div class="stat-top"><span>Open Tickets</span><span>◷</span></div>
             <strong id="openCount">0</strong>
             <small>Awaiting attention</small>
           </article>
-
           <article class="stat-card purple-card">
-            <div class="stat-top"><span>In Progress</span><span class="stat-icon">↻</span></div>
+            <div class="stat-top"><span>In Progress</span><span>↻</span></div>
             <strong id="progressCount">0</strong>
             <small>Currently being handled</small>
           </article>
-
           <article class="stat-card green-card">
-            <div class="stat-top"><span>Resolved</span><span class="stat-icon">✓</span></div>
+            <div class="stat-top"><span>Resolved</span><span>✓</span></div>
             <strong id="resolvedCount">0</strong>
             <small>Successfully resolved</small>
           </article>
-
           <article class="stat-card gray-card">
-            <div class="stat-top"><span>Closed</span><span class="stat-icon">■</span></div>
+            <div class="stat-top"><span>Closed</span><span>■</span></div>
             <strong id="closedCount">0</strong>
             <small>Completed requests</small>
           </article>
         </div>
       </section>
 
+      <!-- ANALYTICS -->
       <section id="analytics" class="analytics-section">
         <div class="section-heading">
           <div>
@@ -114,17 +141,14 @@
               <div><span>Critical</span><strong id="criticalCount">0</strong></div>
               <div class="progress-track"><div id="criticalBar" class="progress-fill critical-fill"></div></div>
             </div>
-
             <div class="priority-row">
               <div><span>High</span><strong id="highCount">0</strong></div>
               <div class="progress-track"><div id="highBar" class="progress-fill high-fill"></div></div>
             </div>
-
             <div class="priority-row">
               <div><span>Medium</span><strong id="mediumCount">0</strong></div>
               <div class="progress-track"><div id="mediumBar" class="progress-fill medium-fill"></div></div>
             </div>
-
             <div class="priority-row">
               <div><span>Low</span><strong id="lowCount">0</strong></div>
               <div class="progress-track"><div id="lowBar" class="progress-fill low-fill"></div></div>
@@ -146,6 +170,7 @@
         </div>
       </section>
 
+      <!-- RECENT TICKETS -->
       <section class="panel recent-section">
         <div class="section-heading">
           <div>
@@ -159,6 +184,7 @@
         </div>
       </section>
 
+      <!-- CREATE TICKET -->
       <section id="create-ticket" class="panel form-section">
         <div class="section-heading">
           <div>
@@ -171,48 +197,45 @@
           <div class="form-grid">
             <div class="form-group">
               <label for="employeeName">Employee Name</label>
-              <input type="text" id="employeeName" placeholder="Enter employee name" minlength="2" required>
+              <input id="employeeName" type="text"
+                placeholder="Enter employee name" minlength="2" required>
             </div>
-
             <div class="form-group">
               <label for="issueTitle">Issue Title</label>
-              <input type="text" id="issueTitle" placeholder="Enter issue title" minlength="5" required>
+              <input id="issueTitle" type="text"
+                placeholder="Enter issue title" minlength="5" required>
             </div>
-
             <div class="form-group">
               <label for="category">Category</label>
               <select id="category" required>
                 <option value="">Select category</option>
-                <option value="Hardware">Hardware</option>
-                <option value="Software">Software</option>
-                <option value="Network">Network</option>
-                <option value="Account">Account</option>
+                <option>Hardware</option>
+                <option>Software</option>
+                <option>Network</option>
+                <option>Account</option>
               </select>
             </div>
-
             <div class="form-group">
               <label for="priority">Priority</label>
               <select id="priority" required>
                 <option value="">Select priority</option>
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
+                <option>Low</option>
+                <option>Medium</option>
+                <option>High</option>
+                <option>Critical</option>
               </select>
             </div>
-
             <div class="form-group full-width">
               <label for="description">Issue Description</label>
-              <textarea id="description" placeholder="Describe the technical issue..." minlength="10" required></textarea>
+              <textarea id="description" minlength="10"
+                placeholder="Describe the technical issue..." required></textarea>
             </div>
           </div>
-
-          <button type="submit" class="primary-btn">
-            <span>＋</span> Create Support Ticket
-          </button>
+          <button type="submit" class="primary-btn">＋ Create Support Ticket</button>
         </form>
       </section>
 
+      <!-- ALL TICKETS -->
       <section id="all-tickets" class="panel table-section">
         <div class="section-heading">
           <div>
@@ -222,31 +245,26 @@
           <button type="button" id="exportCsvBtn" class="secondary-btn">↓ Export CSV</button>
         </div>
 
-        <div class="backup-tools" aria-labelledby="backupTitle">
-          <div class="backup-copy">
-            <h3 id="backupTitle">Data Backup &amp; Recovery</h3>
-            <p>Download a JSON backup or restore tickets from a previous backup.</p>
-          </div>
-          <div class="backup-actions">
-            <button type="button" id="backupJsonBtn" class="secondary-btn">↓ Download JSON Backup</button>
-            <button type="button" id="restoreJsonBtn" class="secondary-btn">↑ Restore from JSON</button>
-            <input type="file" id="restoreJsonInput" accept=".json,application/json" hidden>
-          </div>
-          <p id="backupStatus" class="backup-status" role="status" aria-live="polite"></p>
+        <div class="backup-toolbar">
+          <button type="button" id="backupJsonBtn" class="secondary-btn">↓ JSON Backup</button>
+          <button type="button" id="restoreJsonBtn" class="secondary-btn">↑ Restore JSON</button>
+          <input type="file" id="restoreJsonInput" accept=".json,application/json" hidden>
+          <span id="backupStatus" class="muted"></span>
         </div>
 
         <div class="toolbar">
           <div class="search-box">
             <span>⌕</span>
-            <input type="search" id="searchInput" placeholder="Search ID, employee or issue..." aria-label="Search tickets">
+            <input type="search" id="searchInput"
+              placeholder="Search ID, employee or issue..."
+              aria-label="Search tickets">
           </div>
-
           <select id="filterStatus" aria-label="Filter by status">
             <option value="All">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Resolved">Resolved</option>
-            <option value="Closed">Closed</option>
+            <option>Open</option>
+            <option>In Progress</option>
+            <option>Resolved</option>
+            <option>Closed</option>
           </select>
         </div>
 
@@ -254,52 +272,49 @@
           <table>
             <thead>
               <tr>
-                <th>Ticket ID</th>
-                <th>Employee</th>
-                <th>Issue</th>
-                <th>Category</th>
-                <th>Priority</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th>Ticket ID</th><th>Employee</th><th>Issue</th>
+                <th>Category</th><th>Priority</th><th>Status</th><th>Actions</th>
               </tr>
             </thead>
             <tbody id="ticketList">
-              <tr>
-                <td colspan="7" class="empty-message">No tickets available.</td>
-              </tr>
+              <tr><td colspan="7" class="empty-message">No tickets available.</td></tr>
             </tbody>
           </table>
         </div>
         <p id="ticketSummary" class="table-summary">Showing 0 tickets</p>
       </section>
 
-      <!-- LESSON 21: ACTIVITY LOG -->
-      <section id="activity-log" class="panel activity-section">
+      <!-- ACTIVITY LOG -->
+      <section id="activity-log" class="panel table-section">
         <div class="section-heading">
           <div>
-            <h2>Ticket Activity Log</h2>
-            <p>Track ticket creation, updates, status changes and deletion</p>
+            <h2>Activity Log & Audit Trail</h2>
+            <p>Track ticket creation, updates, status changes and deletions</p>
           </div>
+          <button type="button" id="clearActivityBtn" class="danger-btn">Clear Log</button>
         </div>
-
-        <div class="activity-toolbar">
+        <div class="toolbar">
           <input type="search" id="activitySearch"
-            placeholder="Search ticket, employee or activity..."
-            aria-label="Search activity">
-
+            placeholder="Search activity..." aria-label="Search activity">
           <select id="activityFilter" aria-label="Filter activity">
             <option value="All">All Activities</option>
-            <option value="Created">Created</option>
-            <option value="Updated">Updated</option>
-            <option value="Status Changed">Status Changed</option>
-            <option value="Deleted">Deleted</option>
+            <option>Created</option>
+            <option>Updated</option>
+            <option>Status Changed</option>
+            <option>Deleted</option>
+            <option>Backup Restored</option>
           </select>
         </div>
-
-        <div id="activityList" class="activity-list">
-          <p class="empty-message">No activity recorded yet.</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr><th>Date & Time</th><th>Activity</th><th>Ticket ID</th><th>Details</th><th>User</th></tr>
+            </thead>
+            <tbody id="activityList">
+              <tr><td colspan="5" class="empty-message">No activity recorded.</td></tr>
+            </tbody>
+          </table>
         </div>
-
         <p id="activitySummary" class="table-summary">Showing 0 activities</p>
       </section>
 
@@ -307,16 +322,14 @@
 
     <footer class="footer">
       IT Help Desk Management System
-      <span>Professional Admin Dashboard</span>
+      <span>Professional Admin Dashboard · Lesson 22</span>
     </footer>
-
   </main>
 </div>
 
-<div id="ticketModal" class="modal"
-  aria-hidden="true" role="dialog" aria-modal="true"
-  aria-labelledby="modalTitle">
-
+<!-- TICKET DETAILS MODAL -->
+<div id="ticketModal" class="modal" aria-hidden="true"
+  role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-content">
     <div class="modal-header">
       <div>
