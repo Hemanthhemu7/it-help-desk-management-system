@@ -1,9 +1,10 @@
 
-/* =====================================================
-   IT HELP DESK MANAGEMENT SYSTEM
-===================================================== */
-
 "use strict";
+
+/* ==========================================
+   IT HELP DESK MANAGEMENT SYSTEM
+   Corporate Blue Edition
+========================================== */
 
 const TICKET_KEY = "itHelpDeskTickets";
 const ACTIVITY_KEY = "itHelpDeskActivityLog";
@@ -17,9 +18,14 @@ let users = [];
 let notifications = [];
 let currentUser = null;
 let activeTicketId = null;
+let reportData = [];
 let toastTimer = null;
 
 const $ = id => document.getElementById(id);
+const STATUSES = ["Open", "In Progress", "Resolved", "Closed"];
+const PRIORITIES = ["Critical", "High", "Medium", "Low"];
+
+/* STORAGE */
 
 function readStorage(key, fallback = []) {
   try {
@@ -37,7 +43,7 @@ function writeStorage(key, value) {
     return true;
   } catch (error) {
     console.error("Storage write error:", error);
-    showToast("Could not save data. Browser storage may be full.");
+    showToast("Unable to save data. Browser storage may be full.");
     return false;
   }
 }
@@ -55,27 +61,18 @@ function loadData() {
 
   tickets.forEach(ticket => {
     ticket.comments = Array.isArray(ticket.comments) ? ticket.comments : [];
-    ticket.status = ticket.status || "Open";
-    ticket.priority = ticket.priority || "Low";
+    ticket.status = STATUSES.includes(ticket.status) ? ticket.status : "Open";
+    ticket.priority = PRIORITIES.includes(ticket.priority) ? ticket.priority : "Low";
     ticket.assignedTo = ticket.assignedTo || "";
   });
 }
 
-function saveTickets() {
-  return writeStorage(TICKET_KEY, tickets);
-}
+function saveTickets() { return writeStorage(TICKET_KEY, tickets); }
+function saveActivities() { return writeStorage(ACTIVITY_KEY, activities); }
+function saveUsers() { return writeStorage(USERS_KEY, users); }
+function saveNotifications() { return writeStorage(NOTIFICATION_KEY, notifications); }
 
-function saveActivities() {
-  return writeStorage(ACTIVITY_KEY, activities);
-}
-
-function saveUsers() {
-  return writeStorage(USERS_KEY, users);
-}
-
-function saveNotifications() {
-  return writeStorage(NOTIFICATION_KEY, notifications);
-}
+/* HELPERS */
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -114,20 +111,12 @@ function roleLabel(role) {
     admin: "Administrator",
     employee: "Employee",
     technician: "Technician"
-  })[role] || role || "Unknown";
+  })[role] || "Unknown";
 }
 
-function isAdmin() {
-  return currentUser?.role === "admin";
-}
-
-function isEmployee() {
-  return currentUser?.role === "employee";
-}
-
-function isTechnician() {
-  return currentUser?.role === "technician";
-}
+function isAdmin() { return currentUser?.role === "admin"; }
+function isEmployee() { return currentUser?.role === "employee"; }
+function isTechnician() { return currentUser?.role === "technician"; }
 
 function canAccessTicket(ticket) {
   if (!ticket || !currentUser) return false;
@@ -152,13 +141,14 @@ function canChangeStatus(ticket) {
 function showToast(message) {
   const toast = $("toast");
   if (!toast) return;
+
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
 }
 
-/* USERS */
+/* INITIAL USERS */
 
 function initializeUsers() {
   const defaults = [
@@ -168,7 +158,9 @@ function initializeUsers() {
   ];
 
   defaults.forEach(defaultUser => {
-    if (!users.some(user => user.username.toLowerCase() === defaultUser.username)) {
+    if (!users.some(user =>
+      String(user.username).toLowerCase() === defaultUser.username
+    )) {
       users.push(defaultUser);
     }
   });
@@ -176,7 +168,7 @@ function initializeUsers() {
   saveUsers();
 }
 
-/* ACTIVITY */
+/* ACTIVITY LOG */
 
 function logActivity(action, details) {
   if (!currentUser) return;
@@ -214,7 +206,6 @@ function addNotification(username, title, message, ticketId = null) {
 
   if (currentUser?.username === username) {
     renderNotifications();
-    updateUnreadCount();
   }
 }
 
@@ -227,10 +218,12 @@ function myNotifications() {
 
 function updateUnreadCount() {
   const unread = myNotifications().filter(item => !item.read).length;
+
   if ($("notificationCount")) {
     $("notificationCount").textContent = unread > 99 ? "99+" : unread;
     $("notificationCount").classList.toggle("hidden", unread === 0);
   }
+
   if ($("dashboardUnreadCount")) {
     $("dashboardUnreadCount").textContent = unread;
   }
@@ -245,26 +238,27 @@ function renderNotifications() {
 
   $("notificationSummary").textContent = `${unread} unread notifications`;
 
-  if (!mine.length) {
-    list.innerHTML = '<p class="empty-state">No notifications yet.</p>';
-  } else {
-    list.innerHTML = mine.map(item => `
-      <div class="notification-item ${item.read ? "" : "unread"}">
-        <strong>${escapeHTML(item.title)}</strong>
-        <p>${escapeHTML(item.message)}</p>
-        <small>${escapeHTML(formatDate(item.date))}</small>
-        ${item.ticketId ? `<button class="text-btn" data-action="open-notification" data-id="${escapeHTML(item.ticketId)}">View ticket</button>` : ""}
-      </div>
-    `).join("");
-  }
+  list.innerHTML = mine.length ? mine.map(item => `
+    <div class="notification-item ${item.read ? "" : "unread"}">
+      <strong>${escapeHTML(item.title)}</strong>
+      <p>${escapeHTML(item.message)}</p>
+      <small>${escapeHTML(formatDate(item.date))}</small>
+      ${item.ticketId
+        ? `<button class="text-btn" data-action="open-notification" data-id="${escapeHTML(item.ticketId)}">View ticket</button>`
+        : ""}
+    </div>
+  `).join("") : '<p class="empty-state">No notifications yet.</p>';
 
   updateUnreadCount();
 }
 
 function markAllNotificationsRead() {
+  if (!currentUser) return;
+
   notifications.forEach(item => {
     if (item.username === currentUser.username) item.read = true;
   });
+
   saveNotifications();
   renderNotifications();
 }
@@ -272,27 +266,28 @@ function markAllNotificationsRead() {
 /* BADGES */
 
 function statusBadge(status) {
-  const value = status || "Open";
+  const value = STATUSES.includes(status) ? status : "Open";
   const className = value.toLowerCase().replace(/\s+/g, "-");
-  return `<span class="status-badge status-${escapeHTML(className)}">${escapeHTML(value)}</span>`;
+  return `<span class="status-badge status-${className}">${escapeHTML(value)}</span>`;
 }
 
 function priorityBadge(priority) {
-  const value = priority || "Low";
-  return `<span class="priority-badge priority-${escapeHTML(value.toLowerCase())}">${escapeHTML(value)}</span>`;
+  const value = PRIORITIES.includes(priority) ? priority : "Low";
+  return `<span class="priority-badge priority-${value.toLowerCase()}">${escapeHTML(value)}</span>`;
 }
 
 function roleBadge(role) {
   return `<span class="role-badge role-${escapeHTML(role)}">${escapeHTML(roleLabel(role))}</span>`;
 }
 
-/* LOGIN */
+/* LOGIN AND SESSION */
 
 function login(event) {
   event.preventDefault();
 
   const username = $("loginUsername").value.trim();
   const password = $("loginPassword").value;
+
   const user = users.find(item =>
     item.username.toLowerCase() === username.toLowerCase() &&
     item.password === password
@@ -330,6 +325,7 @@ function restoreSession() {
       username: user.username,
       role: user.role
     };
+
     return true;
   } catch {
     return false;
@@ -338,8 +334,10 @@ function restoreSession() {
 
 function logout() {
   if (currentUser) logActivity("Logout", "User logged out.");
+
   currentUser = null;
   sessionStorage.removeItem(SESSION_KEY);
+
   $("appScreen").classList.add("hidden");
   $("loginScreen").classList.remove("hidden");
   $("notificationPanel").classList.add("hidden");
@@ -353,7 +351,7 @@ function logout() {
 const pageTitles = {
   dashboardPage: "Dashboard",
   ticketsPage: "Tickets",
-  usersPage: "Users",
+  usersPage: "User Management",
   activityPage: "Activity Log",
   reportsPage: "Reports & Analytics"
 };
@@ -423,7 +421,7 @@ function fillTechnicianOptions(selected = "") {
 function setBar(id, value, total) {
   const bar = $(id);
   if (!bar) return;
-  bar.style.width = total ? `${(value / total) * 100}%` : "0%";
+  bar.style.width = total ? `${value / total * 100}%` : "0%";
 }
 
 function renderDashboard() {
@@ -437,13 +435,11 @@ function renderDashboard() {
   $("resolvedCount").textContent = count("Resolved");
   $("closedCount").textContent = count("Closed");
 
-  const priorities = ["Critical", "High", "Medium", "Low"];
-  const ids = ["critical", "high", "medium", "low"];
-
-  priorities.forEach((priority, index) => {
+  ["Critical", "High", "Medium", "Low"].forEach((priority, index) => {
+    const key = priority.toLowerCase();
     const amount = data.filter(ticket => ticket.priority === priority).length;
-    $(`${ids[index]}Count`).textContent = amount;
-    setBar(`${ids[index]}Bar`, amount, total);
+    $(`${key}Count`).textContent = amount;
+    setBar(`${key}Bar`, amount, total);
   });
 
   const completed = count("Resolved") + count("Closed");
@@ -473,14 +469,17 @@ function renderTechnicianWorkload(data) {
       ticket.status === "Open" || ticket.status === "In Progress"
     ).length;
 
+    const percentage = assigned.length ? active / assigned.length * 100 : 0;
+
     return `
       <div class="analytics-row">
         <div class="analytics-label">
           <span>${escapeHTML(user.username)}</span>
           <strong>${active} active / ${assigned.length} assigned</strong>
         </div>
-        <div class="progress-track"><div class="progress-fill completion-fill"
-          style="width:${assigned.length ? active / assigned.length * 100 : 0}%"></div></div>
+        <div class="progress-track">
+          <div class="progress-fill completion-fill" style="width:${percentage}%"></div>
+        </div>
       </div>
     `;
   }).join("");
@@ -502,7 +501,7 @@ function renderRecentTickets(data) {
   `).join("") : '<tr><td colspan="5">No tickets available.</td></tr>';
 }
 
-/* TICKET CREATION AND EDITING */
+/* TICKET FORM */
 
 function resetTicketForm() {
   $("ticketForm").reset();
@@ -510,8 +509,8 @@ function resetTicketForm() {
   $("ticketFormHeading").textContent = "Create New Ticket";
   $("saveTicketBtn").textContent = "Create Ticket";
   $("cancelEditBtn").classList.add("hidden");
-  $("ticketStatus").disabled = false;
-  $("ticketAssignee").disabled = false;
+  $("ticketStatus").disabled = !isAdmin();
+  $("ticketAssignee").disabled = !isAdmin();
   fillTechnicianOptions();
 }
 
@@ -524,17 +523,20 @@ function saveTicket(event) {
   const category = $("ticketCategory").value;
   const priority = $("ticketPriority").value;
 
-  if (!title || !description || !category || !priority) {
+  if (!title || !description || !category || !PRIORITIES.includes(priority)) {
     showToast("Please complete all required fields.");
     return;
   }
 
   if (editId) {
     const ticket = getTicket(editId);
+
     if (!ticket || !canEditTicket(ticket)) {
       showToast("You cannot edit this ticket.");
       return;
     }
+
+    const previousAssignee = ticket.assignedTo;
 
     ticket.title = title;
     ticket.description = description;
@@ -550,8 +552,9 @@ function saveTicket(event) {
     saveTickets();
     logActivity("Ticket Updated", `Updated ticket ${ticket.id}: ${title}`);
 
-    if (ticket.assignedTo) {
-      addNotification(ticket.assignedTo, "Ticket updated", `Ticket ${ticket.id} was updated.`, ticket.id);
+    if (ticket.assignedTo && ticket.assignedTo !== previousAssignee) {
+      addNotification(ticket.assignedTo, "New ticket assigned",
+        `Ticket ${ticket.id}: ${title}`, ticket.id);
     }
 
     showToast("Ticket updated successfully.");
@@ -565,7 +568,7 @@ function saveTicket(event) {
       description,
       category,
       priority,
-      status,
+      status: STATUSES.includes(status) ? status : "Open",
       createdBy: currentUser.username,
       assignedTo,
       createdAt: nowISO(),
@@ -578,7 +581,8 @@ function saveTicket(event) {
     logActivity("Ticket Created", `Created ticket ${ticket.id}: ${title}`);
 
     if (assignedTo) {
-      addNotification(assignedTo, "New ticket assigned", `Ticket ${ticket.id}: ${title}`, ticket.id);
+      addNotification(assignedTo, "New ticket assigned",
+        `Ticket ${ticket.id}: ${title}`, ticket.id);
     }
 
     showToast("Ticket created successfully.");
@@ -590,6 +594,7 @@ function saveTicket(event) {
 
 function editTicket(id) {
   const ticket = getTicket(id);
+
   if (!ticket || !canEditTicket(ticket)) {
     showToast("You cannot edit this ticket.");
     return;
@@ -601,6 +606,7 @@ function editTicket(id) {
   $("ticketCategory").value = ticket.category;
   $("ticketPriority").value = ticket.priority;
   $("ticketStatus").value = ticket.status;
+
   fillTechnicianOptions(ticket.assignedTo);
 
   $("ticketStatus").disabled = !isAdmin();
@@ -616,6 +622,7 @@ function editTicket(id) {
 
 function deleteTicket(id) {
   const ticket = getTicket(id);
+
   if (!ticket || !isAdmin()) {
     showToast("Only administrators can delete tickets.");
     return;
@@ -630,7 +637,7 @@ function deleteTicket(id) {
   renderAll();
 }
 
-/* TICKET LIST */
+/* TICKET TABLE */
 
 function renderTickets() {
   const search = $("ticketSearch").value.trim().toLowerCase();
@@ -660,8 +667,12 @@ function renderTickets() {
       <td>${escapeHTML(formatDate(ticket.createdAt))}</td>
       <td><div class="table-action">
         <button class="view-btn" data-action="view-ticket" data-id="${escapeHTML(ticket.id)}">View</button>
-        ${canEditTicket(ticket) ? `<button class="edit-btn" data-action="edit-ticket" data-id="${escapeHTML(ticket.id)}">Edit</button>` : ""}
-        ${isAdmin() ? `<button class="delete-btn" data-action="delete-ticket" data-id="${escapeHTML(ticket.id)}">Delete</button>` : ""}
+        ${canEditTicket(ticket)
+          ? `<button class="edit-btn" data-action="edit-ticket" data-id="${escapeHTML(ticket.id)}">Edit</button>`
+          : ""}
+        ${isAdmin()
+          ? `<button class="delete-btn" data-action="delete-ticket" data-id="${escapeHTML(ticket.id)}">Delete</button>`
+          : ""}
       </div></td>
     </tr>
   `).join("");
@@ -673,12 +684,14 @@ function renderTickets() {
 
 function openTicket(id) {
   const ticket = getTicket(id);
+
   if (!ticket || !canAccessTicket(ticket)) {
     showToast("You cannot access this ticket.");
     return;
   }
 
   activeTicketId = ticket.id;
+  $("modalTicketTitle").textContent = ticket.title;
 
   $("ticketModalBody").innerHTML = `
     <div class="ticket-detail-grid">
@@ -693,6 +706,11 @@ function openTicket(id) {
     </div>
     <div class="detail-item"><strong>Description</strong><p>${escapeHTML(ticket.description)}</p></div>
   `;
+
+  const statusControl = $("ticketStatusControl");
+  statusControl.classList.toggle("hidden", !canChangeStatus(ticket));
+
+  $("modalStatusSelect").value = ticket.status;
 
   renderComments(ticket);
   $("ticketModal").classList.remove("hidden");
@@ -740,7 +758,8 @@ function addComment(event) {
     (isTechnician() ? ticket.createdBy : "");
 
   if (recipient && recipient !== currentUser.username) {
-    addNotification(recipient, "New ticket comment", `New comment on ticket ${ticket.id}`, ticket.id);
+    addNotification(recipient, "New ticket comment",
+      `New comment on ticket ${ticket.id}`, ticket.id);
   }
 
   $("commentText").value = "";
@@ -752,22 +771,38 @@ function addComment(event) {
 
 function updateTicketStatus(id, status) {
   const ticket = getTicket(id);
-  if (!ticket || !canChangeStatus(ticket)) return;
 
-  const allowed = ["Open", "In Progress", "Resolved", "Closed"];
-  if (!allowed.includes(status)) return;
+  if (!ticket || !canChangeStatus(ticket)) {
+    showToast("You cannot update this ticket status.");
+    return;
+  }
+
+  if (!STATUSES.includes(status)) {
+    showToast("Invalid ticket status.");
+    return;
+  }
+
+  const previousStatus = ticket.status;
+  if (previousStatus === status) {
+    showToast("Ticket already has this status.");
+    return;
+  }
 
   ticket.status = status;
   ticket.updatedAt = nowISO();
   saveTickets();
 
-  logActivity("Status Updated", `Ticket ${id} status changed to ${status}`);
+  logActivity("Status Updated",
+    `Ticket ${id} status changed from ${previousStatus} to ${status}`);
 
   if (ticket.createdBy !== currentUser.username) {
-    addNotification(ticket.createdBy, "Ticket status updated", `Ticket ${id} is now ${status}.`, id);
+    addNotification(ticket.createdBy, "Ticket status updated",
+      `Ticket ${id} is now ${status}.`, id);
   }
 
+  openTicket(id);
   renderAll();
+  showToast("Ticket status updated.");
 }
 
 /* USER MANAGEMENT */
@@ -777,13 +812,14 @@ function resetUserForm() {
   $("editUserId").value = "";
   $("userFormHeading").textContent = "Add New User";
   $("saveUserBtn").textContent = "Add User";
-  $("newPassword").required = true;
-  $("newPassword").placeholder = "";
+  $("newPassword").required = false;
+  $("newPassword").placeholder = "Enter password";
   $("cancelUserEditBtn").classList.add("hidden");
 }
 
 function saveUser(event) {
   event.preventDefault();
+
   if (!isAdmin()) return;
 
   const editId = $("editUserId").value;
@@ -791,7 +827,15 @@ function saveUser(event) {
   const password = $("newPassword").value;
   const role = $("newRole").value;
 
-  if (!username || (!editId && !password)) return;
+  if (!username || (!editId && password.length < 4)) {
+    showToast("Enter a username and a password of at least 4 characters.");
+    return;
+  }
+
+  if (!["admin", "employee", "technician"].includes(role)) {
+    showToast("Please select a valid role.");
+    return;
+  }
 
   const duplicate = users.some(user =>
     user.username.toLowerCase() === username.toLowerCase() &&
@@ -803,6 +847,8 @@ function saveUser(event) {
     return;
   }
 
+  let pageToKeep = "usersPage";
+
   if (editId) {
     const user = users.find(item => String(item.id) === String(editId));
     if (!user) return;
@@ -813,6 +859,7 @@ function saveUser(event) {
     }
 
     const oldUsername = user.username;
+
     user.username = username;
     user.role = role;
     if (password) user.password = password;
@@ -829,11 +876,12 @@ function saveUser(event) {
     if (currentUser.username === oldUsername) {
       currentUser.username = username;
       currentUser.role = role;
+      currentUser.id = user.id;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
     }
 
     logActivity("User Updated", `Updated user ${username}`);
-    showToast("User updated.");
+    showToast("User updated successfully.");
   } else {
     users.push({
       id: createId(),
@@ -843,15 +891,17 @@ function saveUser(event) {
     });
 
     logActivity("User Created", `Created ${role} account: ${username}`);
-    showToast("User created.");
+    showToast("User created successfully.");
   }
 
   saveUsers();
   saveTickets();
   saveNotifications();
+
   resetUserForm();
   renderAll();
   showApplication();
+  navigateTo(pageToKeep);
 }
 
 function editUser(id) {
@@ -866,9 +916,11 @@ function editUser(id) {
   $("newPassword").required = false;
   $("newPassword").placeholder = "Leave blank to keep current password";
   $("newRole").value = user.role;
+
   $("userFormHeading").textContent = "Edit User";
   $("saveUserBtn").textContent = "Update User";
   $("cancelUserEditBtn").classList.remove("hidden");
+
   navigateTo("usersPage");
 }
 
@@ -891,6 +943,7 @@ function deleteUser(id) {
   if (!confirm(`Delete user ${user.username}?`)) return;
 
   users = users.filter(item => String(item.id) !== String(id));
+
   tickets.forEach(ticket => {
     if (ticket.assignedTo === user.username) ticket.assignedTo = "";
   });
@@ -900,6 +953,7 @@ function deleteUser(id) {
   saveUsers();
   saveTickets();
   saveNotifications();
+
   logActivity("User Deleted", `Deleted user ${user.username}`);
   showToast("User deleted.");
   renderAll();
@@ -914,7 +968,9 @@ function renderUsers() {
       <td>${roleBadge(user.role)}</td>
       <td><div class="table-action">
         <button class="edit-btn" data-action="edit-user" data-id="${escapeHTML(user.id)}">Edit</button>
-        ${user.username !== "admin" ? `<button class="delete-btn" data-action="delete-user" data-id="${escapeHTML(user.id)}">Delete</button>` : ""}
+        ${user.username !== "admin"
+          ? `<button class="delete-btn" data-action="delete-user" data-id="${escapeHTML(user.id)}">Delete</button>`
+          : ""}
       </div></td>
     </tr>
   `).join("");
@@ -950,8 +1006,6 @@ function renderActivities() {
 
 /* REPORTS */
 
-let reportData = [];
-
 function getReportTickets() {
   const startValue = $("reportStartDate").value;
   const endValue = $("reportEndDate").value;
@@ -972,9 +1026,7 @@ function getReportTickets() {
 }
 
 function renderReportBreakdown(containerId, values, total) {
-  const container = $(containerId);
-
-  container.innerHTML = values.map(item => {
+  $(containerId).innerHTML = values.map(item => {
     const percent = total ? Math.round(item.count / total * 100) : 0;
 
     return `
@@ -1005,20 +1057,18 @@ function generateReports() {
   $("reportResolved").textContent = count("Resolved");
   $("reportClosed").textContent = count("Closed");
 
-  const priorities = ["Critical", "High", "Medium", "Low"];
   renderReportBreakdown(
     "reportPriority",
-    priorities.map(label => ({
+    PRIORITIES.map(label => ({
       label,
       count: data.filter(ticket => ticket.priority === label).length
     })),
     data.length
   );
 
-  const statuses = ["Open", "In Progress", "Resolved", "Closed"];
   renderReportBreakdown(
     "reportStatus",
-    statuses.map(label => ({
+    STATUSES.map(label => ({
       label,
       count: data.filter(ticket => ticket.status === label).length
     })),
@@ -1076,7 +1126,9 @@ function renderEmployeeReport(data) {
         <td>${escapeHTML(user.username)}</td>
         <td>${own.length}</td>
         <td>${own.filter(ticket => ticket.status === "Open").length}</td>
-        <td>${own.filter(ticket => ticket.status === "Resolved" || ticket.status === "Closed").length}</td>
+        <td>${own.filter(ticket =>
+          ticket.status === "Resolved" || ticket.status === "Closed"
+        ).length}</td>
       </tr>
     `;
   }).join("") || '<tr><td colspan="4">No employee data.</td></tr>';
@@ -1089,6 +1141,7 @@ function renderTechnicianReport(data) {
 
   $("technicianReport").innerHTML = technicians.map(user => {
     const assigned = data.filter(ticket => ticket.assignedTo === user.username);
+
     const active = assigned.filter(ticket =>
       ticket.status === "Open" || ticket.status === "In Progress"
     ).length;
@@ -1126,12 +1179,14 @@ function downloadCSV(filename, rows) {
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
+
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function exportTickets() {
@@ -1178,12 +1233,14 @@ function backupData() {
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
+
   link.href = url;
   link.download = "it-help-desk-backup.json";
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast("Backup downloaded.");
 }
 
@@ -1197,10 +1254,19 @@ function restoreData(event) {
     try {
       const backup = JSON.parse(reader.result);
 
-      if (!backup || !Array.isArray(backup.tickets) ||
+      if (!backup ||
+          !Array.isArray(backup.tickets) ||
           !Array.isArray(backup.users)) {
         throw new Error("Invalid backup format.");
       }
+
+      const validUsers = backup.users.every(user =>
+        user && typeof user.username === "string" &&
+        typeof user.password === "string" &&
+        ["admin", "employee", "technician"].includes(user.role)
+      );
+
+      if (!validUsers) throw new Error("Invalid user records.");
 
       if (!confirm("Restore this backup? Current browser data will be replaced.")) {
         event.target.value = "";
@@ -1212,18 +1278,28 @@ function restoreData(event) {
       activities = Array.isArray(backup.activities) ? backup.activities : [];
       notifications = Array.isArray(backup.notifications) ? backup.notifications : [];
 
+      tickets.forEach(ticket => {
+        ticket.comments = Array.isArray(ticket.comments) ? ticket.comments : [];
+        ticket.status = STATUSES.includes(ticket.status) ? ticket.status : "Open";
+        ticket.priority = PRIORITIES.includes(ticket.priority) ? ticket.priority : "Low";
+        ticket.assignedTo = ticket.assignedTo || "";
+      });
+
       saveTickets();
       saveUsers();
       saveActivities();
       saveNotifications();
 
-      if (!getUser(currentUser.username)) {
+      const restoredUser = getUser(currentUser.username);
+
+      if (!restoredUser) {
         logout();
-        showToast("Your previous account is not in this backup. Please log in again.");
+        showToast("Your account is not in this backup. Please log in again.");
         return;
       }
 
-      currentUser.role = getUser(currentUser.username).role;
+      currentUser.role = restoredUser.role;
+      currentUser.id = restoredUser.id;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
 
       showApplication();
@@ -1245,7 +1321,9 @@ function restoreData(event) {
 function renderAll() {
   renderDashboard();
   renderTickets();
+
   if (isAdmin()) renderUsers();
+
   renderActivities();
   generateReports();
   renderNotifications();
@@ -1267,6 +1345,10 @@ function setupEvents() {
 
   document.querySelectorAll(".nav-btn").forEach(button => {
     button.addEventListener("click", () => navigateTo(button.dataset.page));
+  });
+
+  document.querySelectorAll("[data-page-jump]").forEach(button => {
+    button.addEventListener("click", () => navigateTo(button.dataset.pageJump));
   });
 
   $("ticketForm").addEventListener("submit", saveTicket);
@@ -1294,6 +1376,11 @@ function setupEvents() {
   });
 
   $("commentForm").addEventListener("submit", addComment);
+
+  $("updateStatusBtn").addEventListener("click", () => {
+    if (!activeTicketId) return;
+    updateTicketStatus(activeTicketId, $("modalStatusSelect").value);
+  });
 
   $("userForm").addEventListener("submit", saveUser);
   $("cancelUserEditBtn").addEventListener("click", resetUserForm);
@@ -1346,6 +1433,7 @@ function setupEvents() {
 
   $("generateReportBtn").addEventListener("click", generateReports);
   $("exportReportBtn").addEventListener("click", exportReports);
+
   $("printReportBtn").addEventListener("click", () => {
     navigateTo("reportsPage");
     window.print();
