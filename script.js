@@ -46,18 +46,17 @@ const STATUSES = [
   "Closed"
 ];
 
-/** @type {Ticket[]} */
 let tickets = [];
+
+// LESSON 21: Activity history is stored separately.
+const ACTIVITY_STORAGE_KEY = "itHelpDeskActivityLog";
+const MAX_ACTIVITY_ITEMS = 500;
+let activities = [];
 
 // ==========================================
 // 2. HTML ELEMENTS
 // ==========================================
 
-/**
- * Get an HTML element by its ID.
- * @param {string} id
- * @returns {HTMLElement | null}
- */
 const $ = id => document.getElementById(id);
 
 const ticketForm = $("ticketForm");
@@ -100,6 +99,11 @@ const restoreJsonBtn = $("restoreJsonBtn");
 const restoreJsonInput = $("restoreJsonInput");
 const backupStatus = $("backupStatus");
 
+const activitySearch = $("activitySearch");
+const activityFilter = $("activityFilter");
+const activityList = $("activityList");
+const activitySummary = $("activitySummary");
+
 const ticketModal = $("ticketModal");
 const closeModalButton = $("closeModal");
 const ticketDetails = $("ticketDetails");
@@ -109,24 +113,15 @@ const modalTitle = $("modalTitle");
 // 3. DATA NORMALIZATION
 // ==========================================
 
-/**
- * Convert a saved record to the current ticket format.
- * Supports older field names without discarding records.
- * @param {unknown} record
- * @returns {Ticket|null}
- */
 function normalizeTicket(record) {
   if (!record || typeof record !== "object") {
     return null;
   }
 
-  const item = /** @type {Record<string, unknown>} */ (record);
-
+  const item = record;
   const id = String(item.id ?? item.ticketId ?? "").trim();
 
-  if (!id) {
-    return null;
-  }
+  if (!id) return null;
 
   const employee = String(
     item.employee ?? item.employeeName ?? "Unknown Employee"
@@ -158,18 +153,11 @@ function normalizeTicket(record) {
 // 4. LOCAL STORAGE MIGRATION
 // ==========================================
 
-/**
- * Read a storage key safely.
- * @param {string} key
- * @returns {Ticket[]}
- */
 function readStorageKey(key) {
   try {
     const saved = localStorage.getItem(key);
 
-    if (!saved) {
-      return [];
-    }
+    if (!saved) return [];
 
     const parsed = JSON.parse(saved);
 
@@ -188,11 +176,6 @@ function readStorageKey(key) {
   }
 }
 
-/**
- * Merge records from both known storage keys.
- * Existing IDs are not duplicated.
- * @returns {Ticket[]}
- */
 function migrateTickets() {
   const merged = [];
   const seenIds = new Set();
@@ -211,11 +194,6 @@ function migrateTickets() {
   return merged;
 }
 
-/**
- * Save current tickets.
- * The original storage key remains the primary key.
- * @returns {boolean}
- */
 function saveTickets() {
   try {
     localStorage.setItem(
@@ -232,15 +210,9 @@ function saveTickets() {
   }
 }
 
-/**
- * Load and migrate existing data.
- * @returns {void}
- */
 function loadTickets() {
   tickets = migrateTickets();
 
-  // Save merged data to the original key.
-  // Do not remove the old source key.
   if (!saveTickets()) {
     console.warn("Migration could not be saved. Original data remains untouched.");
   }
@@ -253,10 +225,6 @@ function loadTickets() {
 // 5. UNIQUE TICKET ID
 // ==========================================
 
-/**
- * Generate the next ticket number.
- * @returns {string}
- */
 function generateTicketId() {
   let highest = 0;
 
@@ -275,16 +243,6 @@ function generateTicketId() {
 // 6. VALIDATION
 // ==========================================
 
-/**
- * Validate ticket details.
- * @param {string} employee
- * @param {string} issue
- * @param {string} selectedCategory
- * @param {string} selectedPriority
- * @param {string} ticketDescription
- * @param {string|null} editingId
- * @returns {string}
- */
 function validateTicket(
   employee,
   issue,
@@ -330,19 +288,10 @@ function validateTicket(
 // 7. DASHBOARD STATISTICS
 // ==========================================
 
-/**
- * Count tickets by status.
- * @param {string} status
- * @returns {number}
- */
 function countTicketsByStatus(status) {
   return tickets.filter(ticket => ticket.status === status).length;
 }
 
-/**
- * Update dashboard statistics.
- * @returns {void}
- */
 function updateStatistics() {
   totalCount.textContent = String(tickets.length);
   openCount.textContent = String(countTicketsByStatus("Open"));
@@ -359,22 +308,10 @@ function updateStatistics() {
 // 8. BADGE CLASSES
 // ==========================================
 
-/**
- * Return a CSS badge class.
- * @param {string} value
- * @param {"priority"|"status"} type
- * @returns {string}
- */
 function getBadgeClass(value, type) {
   return type + "-" + value.toLowerCase().replace(/\s+/g, "-");
 }
 
-/**
- * Create a badge safely.
- * @param {string} value
- * @param {"priority"|"status"} type
- * @returns {HTMLSpanElement}
- */
 function createBadge(value, type) {
   const badge = document.createElement("span");
 
@@ -388,14 +325,6 @@ function createBadge(value, type) {
 // 9. EDITABLE DROPDOWNS
 // ==========================================
 
-/**
- * Create a ticket dropdown.
- * @param {string} value
- * @param {string[]} options
- * @param {"priority"|"status"} field
- * @param {string} ticketId
- * @returns {HTMLSelectElement}
- */
 function createTicketSelect(value, options, field, ticketId) {
   const select = document.createElement("select");
 
@@ -420,10 +349,6 @@ function createTicketSelect(value, options, field, ticketId) {
 // 10. SEARCH AND FILTER
 // ==========================================
 
-/**
- * Return matching tickets.
- * @returns {Ticket[]}
- */
 function getFilteredTickets() {
   const term = searchInput.value.trim().toLowerCase();
   const selectedStatus = filterStatus.value;
@@ -442,17 +367,11 @@ function getFilteredTickets() {
     return matchesSearch && matchesStatus;
   });
 }
+
 // ==========================================
 // 11. ACTION BUTTONS
 // ==========================================
 
-/**
- * Create a table action button.
- * @param {string} label
- * @param {string} action
- * @param {string} ticketId
- * @returns {HTMLButtonElement}
- */
 function createActionButton(label, action, ticketId) {
   const button = document.createElement("button");
 
@@ -469,10 +388,6 @@ function createActionButton(label, action, ticketId) {
 // 12. DISPLAY TICKETS
 // ==========================================
 
-/**
- * Render the ticket table.
- * @returns {void}
- */
 function displayTickets() {
   ticketList.replaceChildren();
 
@@ -515,22 +430,12 @@ function displayTickets() {
 
     const priorityCell = document.createElement("td");
     priorityCell.appendChild(
-      createTicketSelect(
-        ticket.priority,
-        PRIORITIES,
-        "priority",
-        ticket.id
-      )
+      createTicketSelect(ticket.priority, PRIORITIES, "priority", ticket.id)
     );
 
     const statusCell = document.createElement("td");
     statusCell.appendChild(
-      createTicketSelect(
-        ticket.status,
-        STATUSES,
-        "status",
-        ticket.id
-      )
+      createTicketSelect(ticket.status, STATUSES, "status", ticket.id)
     );
 
     const actionsCell = document.createElement("td");
@@ -553,6 +458,150 @@ function displayTickets() {
 
     ticketList.appendChild(row);
   });
+}
+
+// ==========================================
+// LESSON 21. ACTIVITY LOG & AUDIT TRAIL
+// ==========================================
+
+function loadActivities() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(ACTIVITY_STORAGE_KEY) || "[]"
+    );
+
+    activities = Array.isArray(saved)
+      ? saved.filter(item =>
+          item && typeof item === "object" &&
+          item.id && item.type && item.message && item.timestamp
+        ).slice(0, MAX_ACTIVITY_ITEMS)
+      : [];
+
+  } catch (error) {
+    console.warn("Activity history could not be loaded:", error);
+    activities = [];
+  }
+}
+
+function saveActivities() {
+  try {
+    localStorage.setItem(
+      ACTIVITY_STORAGE_KEY,
+      JSON.stringify(activities.slice(0, MAX_ACTIVITY_ITEMS))
+    );
+  } catch (error) {
+    console.error("Activity history could not be saved:", error);
+  }
+}
+
+function addActivity(type, ticket, message) {
+  const entry = {
+    id: (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : String(Date.now()) + Math.random().toString(16).slice(2),
+    type,
+    ticketId: ticket.id,
+    employee: ticket.employee,
+    message,
+    timestamp: new Date().toISOString()
+  };
+
+  activities.unshift(entry);
+  activities = activities.slice(0, MAX_ACTIVITY_ITEMS);
+
+  saveActivities();
+  displayActivities();
+}
+
+function displayActivities() {
+  if (!activityList) return;
+
+  const term = activitySearch
+    ? activitySearch.value.trim().toLowerCase()
+    : "";
+
+  const type = activityFilter
+    ? activityFilter.value
+    : "All";
+
+  const filtered = activities.filter(item => {
+    const matchesType = type === "All" || item.type === type;
+
+    const searchable = [
+      item.ticketId,
+      item.employee,
+      item.message,
+      item.type
+    ].join(" ").toLowerCase();
+
+    return matchesType && searchable.includes(term);
+  });
+
+  activityList.replaceChildren();
+
+  if (activitySummary) {
+    activitySummary.textContent =
+      "Showing " + filtered.length + " of " + activities.length + " activities";
+  }
+
+  if (!filtered.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-message";
+    empty.textContent = activities.length
+      ? "No matching activities found."
+      : "No activity recorded yet.";
+
+    activityList.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(item => {
+    const card = document.createElement("article");
+    card.className = "activity-item";
+
+    const icon = document.createElement("div");
+    icon.className = "activity-icon";
+
+    icon.textContent =
+      item.type === "Created" ? "+" :
+      item.type === "Deleted" ? "×" :
+      item.type === "Status Changed" ? "↻" : "✎";
+
+    const details = document.createElement("div");
+    details.className = "activity-details";
+
+    const heading = document.createElement("h4");
+    heading.textContent = item.message;
+
+    const meta = document.createElement("p");
+    meta.textContent =
+      "Ticket: " + item.ticketId + " · Employee: " + item.employee;
+
+    const tag = document.createElement("span");
+    tag.className = "activity-type";
+    tag.textContent = item.type;
+
+    const time = document.createElement("time");
+    time.className = "activity-time";
+
+    const date = new Date(item.timestamp);
+    time.dateTime = item.timestamp;
+    time.textContent = Number.isNaN(date.getTime())
+      ? "Date unavailable"
+      : date.toLocaleString();
+
+    details.append(heading, meta, tag, time);
+    card.append(icon, details);
+    activityList.appendChild(card);
+  });
+}
+
+if (activitySearch) {
+  activitySearch.addEventListener("input", displayActivities);
+}
+
+if (activityFilter) {
+  activityFilter.addEventListener("change", displayActivities);
 }
 
 // ==========================================
@@ -581,7 +630,6 @@ ticketForm.addEventListener("submit", function(event) {
     return;
   }
 
-  /** @type {Ticket} */
   const newTicket = {
     id: generateTicketId(),
     employee,
@@ -599,6 +647,8 @@ ticketForm.addEventListener("submit", function(event) {
     return;
   }
 
+  addActivity("Created", newTicket, "Ticket created successfully");
+
   ticketForm.reset();
 
   displayTickets();
@@ -606,16 +656,10 @@ ticketForm.addEventListener("submit", function(event) {
 
   alert("Support ticket created successfully!");
 });
-
 // ==========================================
 // 14. EDIT TICKET
 // ==========================================
 
-/**
- * Edit ticket information.
- * @param {string} ticketId
- * @returns {void}
- */
 function editTicket(ticketId) {
   const ticket = tickets.find(item => item.id === ticketId);
 
@@ -672,6 +716,8 @@ function editTicket(ticketId) {
     return;
   }
 
+  addActivity("Updated", ticket, "Ticket information updated");
+
   displayTickets();
   updateStatistics();
 
@@ -682,11 +728,6 @@ function editTicket(ticketId) {
 // 15. DELETE TICKET
 // ==========================================
 
-/**
- * Delete ticket.
- * @param {string} ticketId
- * @returns {void}
- */
 function deleteTicket(ticketId) {
   const index = tickets.findIndex(item => item.id === ticketId);
 
@@ -706,6 +747,8 @@ function deleteTicket(ticketId) {
     return;
   }
 
+  addActivity("Deleted", removed, "Ticket deleted");
+
   closeTicketModal();
   displayTickets();
   updateStatistics();
@@ -717,12 +760,6 @@ function deleteTicket(ticketId) {
 // 16. VIEW TICKET DETAILS
 // ==========================================
 
-/**
- * Add a modal detail.
- * @param {string} label
- * @param {string} value
- * @returns {void}
- */
 function addDetail(label, value) {
   const item = document.createElement("div");
   item.className = "detail-item";
@@ -737,11 +774,6 @@ function addDetail(label, value) {
   ticketDetails.appendChild(item);
 }
 
-/**
- * Show ticket information.
- * @param {string} ticketId
- * @returns {void}
- */
 function viewTicket(ticketId) {
   const ticket = tickets.find(item => item.id === ticketId);
 
@@ -762,10 +794,6 @@ function viewTicket(ticketId) {
   ticketModal.setAttribute("aria-hidden", "false");
 }
 
-/**
- * Close modal.
- * @returns {void}
- */
 function closeTicketModal() {
   ticketModal.classList.remove("show");
   ticketModal.setAttribute("aria-hidden", "true");
@@ -784,6 +812,7 @@ document.addEventListener("keydown", function(event) {
     closeTicketModal();
   }
 });
+
 // ==========================================
 // 17. TABLE EVENTS
 // ==========================================
@@ -848,6 +877,20 @@ ticketList.addEventListener("change", function(event) {
     return;
   }
 
+  if (field === "status") {
+    addActivity(
+      "Status Changed",
+      ticket,
+      "Status changed from " + oldValue + " to " + ticket.status
+    );
+  } else {
+    addActivity(
+      "Updated",
+      ticket,
+      "Priority changed from " + oldValue + " to " + ticket.priority
+    );
+  }
+
   updateStatistics();
   displayTickets();
 });
@@ -863,10 +906,6 @@ filterStatus.addEventListener("change", displayTickets);
 // 19. PRIORITY ANALYTICS
 // ==========================================
 
-/**
- * Update priority chart.
- * @returns {void}
- */
 function updatePriorityAnalytics() {
   const total = tickets.length;
 
@@ -882,11 +921,6 @@ function updatePriorityAnalytics() {
   mediumCount.textContent = String(counts.Medium);
   lowCount.textContent = String(counts.Low);
 
-  /**
-   * Set bar width.
-   * @param {HTMLElement} bar
-   * @param {number} count
-   */
   function setBar(bar, count) {
     bar.style.width = total > 0
       ? (count / total * 100) + "%"
@@ -903,10 +937,6 @@ function updatePriorityAnalytics() {
 // 20. COMPLETION ANALYTICS
 // ==========================================
 
-/**
- * Update completion percentage.
- * @returns {void}
- */
 function updateCompletionAnalytics() {
   const completed =
     countTicketsByStatus("Resolved") +
@@ -927,10 +957,6 @@ function updateCompletionAnalytics() {
 // 21. RECENT TICKETS
 // ==========================================
 
-/**
- * Display the five most recent tickets.
- * @returns {void}
- */
 function displayRecentTickets() {
   recentTickets.replaceChildren();
 
@@ -965,15 +991,11 @@ function displayRecentTickets() {
     recentTickets.appendChild(item);
   });
 }
+
 // ==========================================
 // 22. CSV EXPORT
 // ==========================================
 
-/**
- * Escape spreadsheet cell values.
- * @param {unknown} value
- * @returns {string}
- */
 function escapeCSV(value) {
   let text = String(value ?? "");
 
@@ -984,10 +1006,6 @@ function escapeCSV(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
-/**
- * Export ticket records.
- * @returns {void}
- */
 function exportTicketsToCSV() {
   if (tickets.length === 0) {
     alert("No tickets available to export.");
@@ -1051,7 +1069,6 @@ const BACKUP_FORMAT = "it-help-desk-backup";
 const BACKUP_VERSION = 1;
 const MAX_BACKUP_SIZE = 5 * 1024 * 1024;
 
-/** Download all current tickets as a versioned JSON backup. */
 function exportTicketsToJSON() {
   const backup = {
     format: BACKUP_FORMAT,
@@ -1066,25 +1083,29 @@ function exportTicketsToJSON() {
       [JSON.stringify(backup, null, 2)],
       { type: "application/json;charset=utf-8" }
     );
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const date = new Date().toISOString().slice(0, 10);
 
     link.href = url;
     link.download = "IT-Help-Desk-Backup-" + date + ".json";
+
     document.body.appendChild(link);
     link.click();
     link.remove();
+
     URL.revokeObjectURL(url);
 
-    backupStatus.textContent = "JSON backup downloaded (" + tickets.length + " tickets).";
+    backupStatus.textContent =
+      "JSON backup downloaded (" + tickets.length + " tickets).";
+
   } catch (error) {
     console.error("JSON backup failed:", error);
     backupStatus.textContent = "Backup failed. Please try again.";
   }
 }
 
-/** Validate a backup and return normalized tickets, or throw an error. */
 function validateJSONBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("The selected file is not a valid backup object.");
@@ -1099,22 +1120,24 @@ function validateJSONBackup(data) {
   }
 
   const normalized = data.tickets.map(normalizeTicket);
+
   if (normalized.some(ticket => ticket === null)) {
     throw new Error("Backup contains an invalid ticket. No data was changed.");
   }
 
   const seen = new Set();
+
   for (const ticket of normalized) {
     if (seen.has(ticket.id)) {
       throw new Error("Backup contains duplicate ticket IDs. No data was changed.");
     }
+
     seen.add(ticket.id);
   }
 
   return normalized;
 }
 
-/** Restore by merging new IDs; existing tickets are never overwritten. */
 async function importTicketsFromJSON(file) {
   if (!file) return;
 
@@ -1127,12 +1150,17 @@ async function importTicketsFromJSON(file) {
     const text = await file.text();
     const data = JSON.parse(text);
     const importedTickets = validateJSONBackup(data);
+
     const existingIds = new Set(tickets.map(ticket => ticket.id));
-    const newTickets = importedTickets.filter(ticket => !existingIds.has(ticket.id));
+    const newTickets = importedTickets.filter(
+      ticket => !existingIds.has(ticket.id)
+    );
+
     const skipped = importedTickets.length - newTickets.length;
 
     if (newTickets.length === 0) {
-      backupStatus.textContent = "No new tickets to restore. Existing tickets were left unchanged.";
+      backupStatus.textContent =
+        "No new tickets to restore. Existing tickets were left unchanged.";
       return;
     }
 
@@ -1154,20 +1182,29 @@ async function importTicketsFromJSON(file) {
 
     displayTickets();
     updateStatistics();
-    backupStatus.textContent = "Restore complete: " + newTickets.length +
+
+    backupStatus.textContent =
+      "Restore complete: " + newTickets.length +
       " added, " + skipped + " skipped. Total tickets: " + tickets.length + ".";
+
   } catch (error) {
     console.error("JSON restore failed:", error);
+
     backupStatus.textContent = error instanceof SyntaxError
       ? "Invalid JSON file. No data was changed."
       : error.message;
+
   } finally {
     restoreJsonInput.value = "";
   }
 }
 
 backupJsonBtn.addEventListener("click", exportTicketsToJSON);
-restoreJsonBtn.addEventListener("click", () => restoreJsonInput.click());
+
+restoreJsonBtn.addEventListener("click", () => {
+  restoreJsonInput.click();
+});
+
 restoreJsonInput.addEventListener("change", event => {
   const file = event.target.files && event.target.files[0];
   importTicketsFromJSON(file);
@@ -1191,14 +1228,13 @@ document.querySelectorAll(".nav-link").forEach(link => {
 // 25. APPLICATION INITIALIZATION
 // ==========================================
 
-/**
- * Start the application.
- * @returns {void}
- */
 function initializeApp() {
   loadTickets();
+  loadActivities();
+
   displayTickets();
   updateStatistics();
+  displayActivities();
 
   console.log("--------------------------------");
   console.log("IT HELP DESK SYSTEM");
