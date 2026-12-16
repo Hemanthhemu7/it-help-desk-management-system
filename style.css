@@ -1,4 +1,3 @@
-
 /* =====================================
    PROFESSIONAL IT HELP DESK DASHBOARD
    COMPLETE RESPONSIVE CSS
@@ -907,8 +906,8 @@ tbody tr:hover {
   }
 }
 
-
 /* LESSON 20: JSON BACKUP & RECOVERY */
+
 .backup-tools {
   display: flex;
   flex-wrap: wrap;
@@ -950,4 +949,117 @@ tbody tr:hover {
   .backup-tools { align-items: stretch; }
   .backup-actions { flex-direction: column; }
   .backup-actions button { width: 100%; }
+}
+
+/* =====================================
+   LESSON 21: TICKET ACTIVITY LOG
+===================================== */
+
+.activity-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.activity-toolbar input,
+.activity-toolbar select {
+  min-height: 42px;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+
+.activity-toolbar input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.activity-toolbar select {
+  min-width: 160px;
+}
+
+.activity-toolbar input:focus,
+.activity-toolbar select:focus {
+  border-color: var(--blue);
+}
+
+.activity-list {
+  display: grid;
+  gap: 10px;
+}
+
+.activity-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.activity-icon {
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf2ff;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.activity-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-details h4 {
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+
+.activity-details p {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.activity-time {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.activity-type {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: #edf2ff;
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .activity-toolbar {
+    flex-direction: column;
+  }
+
+  .activity-toolbar input,
+  .activity-toolbar select {
+    width: 100%;
+  }
+
+  .activity-item {
+    padding: 11px;
+  }
 }
