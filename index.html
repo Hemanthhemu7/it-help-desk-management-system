@@ -9,7 +9,7 @@
 </head>
 <body>
 
-    <!-- LOGIN SECTION -->
+    <!-- LOGIN -->
     <section id="loginScreen" class="login-screen">
         <div class="login-card">
             <h1>IT Help Desk</h1>
@@ -17,29 +17,30 @@
 
             <form id="loginForm">
                 <label>Username</label>
-                <input type="text" id="loginUsername" required
+                <input id="loginUsername" type="text" required
                        placeholder="Enter username">
 
                 <label>Password</label>
                 <div class="password-wrapper">
-                    <input type="password" id="loginPassword" required
+                    <input id="loginPassword" type="password" required
                            placeholder="Enter password">
                     <button type="button" id="togglePassword">Show</button>
                 </div>
 
                 <p id="loginError" class="error"></p>
-                <button type="submit" class="primary-btn">Login</button>
+                <button class="primary-btn" type="submit">Login</button>
             </form>
 
             <div class="demo-credentials">
                 <strong>Demo Accounts</strong>
                 <p>Admin: admin / admin123</p>
                 <p>Employee: employee / employee123</p>
+                <p>Technician: technician / tech123</p>
             </div>
         </div>
     </section>
 
-    <!-- MAIN APPLICATION -->
+    <!-- APPLICATION -->
     <div id="appScreen" class="app-screen hidden">
 
         <aside class="sidebar">
@@ -77,6 +78,7 @@
                     <h1 id="pageHeading">Dashboard</h1>
                     <p>IT Help Desk Management System</p>
                 </div>
+
                 <div class="user-info">
                     <span id="currentUser"></span>
                     <span id="currentRole" class="role-badge"></span>
@@ -91,21 +93,42 @@
                         <p>Total Tickets</p>
                         <h2 id="totalCount">0</h2>
                     </div>
+
                     <div class="stat-card">
                         <p>Open</p>
                         <h2 id="openCount">0</h2>
                     </div>
+
                     <div class="stat-card">
                         <p>In Progress</p>
                         <h2 id="progressCount">0</h2>
                     </div>
+
                     <div class="stat-card">
                         <p>Resolved</p>
                         <h2 id="resolvedCount">0</h2>
                     </div>
+
                     <div class="stat-card">
                         <p>Closed</p>
                         <h2 id="closedCount">0</h2>
+                    </div>
+                </div>
+
+                <div class="stats-grid technician-stats admin-only">
+                    <div class="stat-card">
+                        <p>Technicians</p>
+                        <h2 id="technicianCount">0</h2>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Assigned Tickets</p>
+                        <h2 id="assignedCount">0</h2>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Unassigned Tickets</p>
+                        <h2 id="unassignedCount">0</h2>
                     </div>
                 </div>
 
@@ -154,6 +177,23 @@
                 </div>
 
                 <div class="content-card">
+                    <h2>Technician Workload</h2>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Technician</th>
+                                    <th>Assigned Tickets</th>
+                                    <th>In Progress</th>
+                                    <th>Resolved</th>
+                                </tr>
+                            </thead>
+                            <tbody id="technicianWorkload"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="content-card">
                     <h2>Recent Tickets</h2>
                     <div class="table-wrapper">
                         <table>
@@ -163,7 +203,7 @@
                                     <th>Employee</th>
                                     <th>Issue</th>
                                     <th>Status</th>
-                                    <th>Priority</th>
+                                    <th>Technician</th>
                                 </tr>
                             </thead>
                             <tbody id="recentTickets"></tbody>
@@ -172,13 +212,13 @@
                 </div>
             </section>
 
-            <!-- TICKETS PAGE -->
+            <!-- TICKETS -->
             <section id="ticketsPage" class="page hidden">
 
-                <div class="content-card">
+                <div class="content-card create-ticket-section">
                     <h2>Create New Ticket</h2>
 
-                    <form id="ticketForm" class="ticket-form">
+                    <form id="ticketForm">
                         <input type="hidden" id="editingTicketId">
 
                         <div class="form-grid">
@@ -221,6 +261,7 @@
 
                         <button type="submit" id="ticketSubmitBtn"
                                 class="primary-btn">Create Ticket</button>
+
                         <button type="button" id="cancelEditBtn"
                                 class="secondary-btn hidden">Cancel Edit</button>
                     </form>
@@ -229,6 +270,7 @@
                 <div class="content-card">
                     <div class="section-heading">
                         <h2>Ticket Management</h2>
+
                         <div class="action-buttons admin-only">
                             <button id="exportCsvBtn" class="secondary-btn">
                                 Export CSV
@@ -271,6 +313,7 @@
                                     <th>Category</th>
                                     <th>Priority</th>
                                     <th>Status</th>
+                                    <th>Assigned Technician</th>
                                     <th>Created By</th>
                                     <th>Actions</th>
                                 </tr>
@@ -281,17 +324,17 @@
                 </div>
             </section>
 
-            <!-- USERS PAGE -->
+            <!-- USER MANAGEMENT -->
             <section id="usersPage" class="page hidden admin-only">
 
                 <div class="content-card">
-                    <h2>Create Employee Account</h2>
+                    <h2>Create User Account</h2>
 
                     <form id="userForm" class="form-grid">
                         <div>
                             <label>Username</label>
-                            <input type="text" id="newUsername" required
-                                   minlength="3">
+                            <input type="text" id="newUsername"
+                                   required minlength="3">
                         </div>
 
                         <div>
@@ -304,6 +347,7 @@
                             <label>Role</label>
                             <select id="newUserRole">
                                 <option value="employee">Employee</option>
+                                <option value="technician">Technician</option>
                                 <option value="admin">Admin</option>
                             </select>
                         </div>
@@ -346,8 +390,9 @@
                             <option value="All">All Activities</option>
                             <option>Created</option>
                             <option>Updated</option>
-                            <option>Status Changed</option>
                             <option>Deleted</option>
+                            <option>Status Changed</option>
+                            <option>Ticket Assigned</option>
                             <option>User Created</option>
                             <option>User Deleted</option>
                             <option>Backup Restored</option>
