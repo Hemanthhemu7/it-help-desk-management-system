@@ -1,4 +1,3 @@
-
 /* ==========================================
    IT HELP DESK MANAGEMENT SYSTEM
    PROFESSIONAL JAVASCRIPT
@@ -96,6 +95,10 @@ const completionText = $("completionText");
 const recentTickets = $("recentTickets");
 const ticketSummary = $("ticketSummary");
 const exportCsvBtn = $("exportCsvBtn");
+const backupJsonBtn = $("backupJsonBtn");
+const restoreJsonBtn = $("restoreJsonBtn");
+const restoreJsonInput = $("restoreJsonInput");
+const backupStatus = $("backupStatus");
 
 const ticketModal = $("ticketModal");
 const closeModalButton = $("closeModal");
@@ -439,7 +442,6 @@ function getFilteredTickets() {
     return matchesSearch && matchesStatus;
   });
 }
-
 // ==========================================
 // 11. ACTION BUTTONS
 // ==========================================
@@ -782,7 +784,6 @@ document.addEventListener("keydown", function(event) {
     closeTicketModal();
   }
 });
-
 // ==========================================
 // 17. TABLE EVENTS
 // ==========================================
@@ -964,7 +965,6 @@ function displayRecentTickets() {
     recentTickets.appendChild(item);
   });
 }
-
 // ==========================================
 // 22. CSV EXPORT
 // ==========================================
@@ -1044,7 +1044,137 @@ function exportTicketsToCSV() {
 exportCsvBtn.addEventListener("click", exportTicketsToCSV);
 
 // ==========================================
-// 23. SIDEBAR NAVIGATION
+// 23. JSON BACKUP & RESTORE
+// ==========================================
+
+const BACKUP_FORMAT = "it-help-desk-backup";
+const BACKUP_VERSION = 1;
+const MAX_BACKUP_SIZE = 5 * 1024 * 1024;
+
+/** Download all current tickets as a versioned JSON backup. */
+function exportTicketsToJSON() {
+  const backup = {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    ticketCount: tickets.length,
+    tickets: tickets
+  };
+
+  try {
+    const blob = new Blob(
+      [JSON.stringify(backup, null, 2)],
+      { type: "application/json;charset=utf-8" }
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const date = new Date().toISOString().slice(0, 10);
+
+    link.href = url;
+    link.download = "IT-Help-Desk-Backup-" + date + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    backupStatus.textContent = "JSON backup downloaded (" + tickets.length + " tickets).";
+  } catch (error) {
+    console.error("JSON backup failed:", error);
+    backupStatus.textContent = "Backup failed. Please try again.";
+  }
+}
+
+/** Validate a backup and return normalized tickets, or throw an error. */
+function validateJSONBackup(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("The selected file is not a valid backup object.");
+  }
+
+  if (data.format !== BACKUP_FORMAT || data.version !== BACKUP_VERSION) {
+    throw new Error("Unsupported backup format or version.");
+  }
+
+  if (!Array.isArray(data.tickets)) {
+    throw new Error("The backup does not contain a valid tickets list.");
+  }
+
+  const normalized = data.tickets.map(normalizeTicket);
+  if (normalized.some(ticket => ticket === null)) {
+    throw new Error("Backup contains an invalid ticket. No data was changed.");
+  }
+
+  const seen = new Set();
+  for (const ticket of normalized) {
+    if (seen.has(ticket.id)) {
+      throw new Error("Backup contains duplicate ticket IDs. No data was changed.");
+    }
+    seen.add(ticket.id);
+  }
+
+  return normalized;
+}
+
+/** Restore by merging new IDs; existing tickets are never overwritten. */
+async function importTicketsFromJSON(file) {
+  if (!file) return;
+
+  if (file.size > MAX_BACKUP_SIZE) {
+    backupStatus.textContent = "File is too large. Maximum backup size is 5 MB.";
+    return;
+  }
+
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const importedTickets = validateJSONBackup(data);
+    const existingIds = new Set(tickets.map(ticket => ticket.id));
+    const newTickets = importedTickets.filter(ticket => !existingIds.has(ticket.id));
+    const skipped = importedTickets.length - newTickets.length;
+
+    if (newTickets.length === 0) {
+      backupStatus.textContent = "No new tickets to restore. Existing tickets were left unchanged.";
+      return;
+    }
+
+    if (!confirm(
+      "Restore " + newTickets.length + " new ticket(s)?\n\n" +
+      skipped + " matching ID(s) will be skipped. Existing tickets will not be overwritten."
+    )) {
+      backupStatus.textContent = "Restore cancelled. No data was changed.";
+      return;
+    }
+
+    const previousTickets = tickets;
+    tickets = [...tickets, ...newTickets];
+
+    if (!saveTickets()) {
+      tickets = previousTickets;
+      return;
+    }
+
+    displayTickets();
+    updateStatistics();
+    backupStatus.textContent = "Restore complete: " + newTickets.length +
+      " added, " + skipped + " skipped. Total tickets: " + tickets.length + ".";
+  } catch (error) {
+    console.error("JSON restore failed:", error);
+    backupStatus.textContent = error instanceof SyntaxError
+      ? "Invalid JSON file. No data was changed."
+      : error.message;
+  } finally {
+    restoreJsonInput.value = "";
+  }
+}
+
+backupJsonBtn.addEventListener("click", exportTicketsToJSON);
+restoreJsonBtn.addEventListener("click", () => restoreJsonInput.click());
+restoreJsonInput.addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0];
+  importTicketsFromJSON(file);
+});
+
+// ==========================================
+// 24. SIDEBAR NAVIGATION
 // ==========================================
 
 document.querySelectorAll(".nav-link").forEach(link => {
@@ -1058,7 +1188,7 @@ document.querySelectorAll(".nav-link").forEach(link => {
 });
 
 // ==========================================
-// 24. APPLICATION INITIALIZATION
+// 25. APPLICATION INITIALIZATION
 // ==========================================
 
 /**
