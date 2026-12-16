@@ -23,8 +23,6 @@ button {
     cursor: pointer;
 }
 
-/* LOGIN */
-
 .login-screen {
     min-height: 100vh;
     display: flex;
@@ -236,15 +234,15 @@ input:focus, select:focus, textarea:focus {
 
 /* DASHBOARD */
 
-.page {
-    display: block;
-}
-
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(120px, 1fr));
     gap: 15px;
     margin-bottom: 22px;
+}
+
+.technician-stats {
+    grid-template-columns: repeat(3, minmax(120px, 1fr));
 }
 
 .stat-card, .content-card {
@@ -326,7 +324,7 @@ input:focus, select:focus, textarea:focus {
     gap: 5px 18px;
 }
 
-.ticket-form textarea {
+textarea {
     resize: vertical;
 }
 
@@ -394,7 +392,7 @@ td {
     overflow-wrap: anywhere;
 }
 
-.status, .priority-label {
+.status {
     display: inline-block;
     padding: 5px 8px;
     border-radius: 15px;
@@ -402,10 +400,25 @@ td {
     font-weight: bold;
 }
 
-.status-open { background: #dbeafe; color: #1d4ed8; }
-.status-in-progress { background: #fef3c7; color: #92400e; }
-.status-resolved { background: #dcfce7; color: #166534; }
-.status-closed { background: #e2e8f0; color: #475569; }
+.status-open {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.status-in-progress {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-resolved {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.status-closed {
+    background: #e2e8f0;
+    color: #475569;
+}
 
 .action-btn {
     border: none;
@@ -415,9 +428,26 @@ td {
     font-size: 12px;
 }
 
-.view-btn { background: #dbeafe; color: #1d4ed8; }
-.edit-btn { background: #fef3c7; color: #92400e; }
-.delete-btn { background: #fee2e2; color: #b91c1c; }
+.view-btn {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.edit-btn {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.delete-btn {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.assign-select {
+    min-width: 130px;
+    padding: 7px;
+    font-size: 12px;
+}
 
 .success {
     color: #15803d;
@@ -471,7 +501,7 @@ td {
         flex-direction: column;
     }
 
-    .stats-grid {
+    .stats-grid, .technician-stats {
         grid-template-columns: repeat(2, 1fr);
     }
 
@@ -494,7 +524,7 @@ td {
 }
 
 @media (max-width: 380px) {
-    .stats-grid {
+    .stats-grid, .technician-stats {
         grid-template-columns: 1fr;
     }
 
