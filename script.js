@@ -1,920 +1,932 @@
 
-// ==========================================
-// IT HELP DESK MANAGEMENT SYSTEM
-// DEMO LOGIN SETTINGS
-// Do not use these browser-only credentials for a real deployed system.
-const DEMO_USERNAME = "admin";
-const DEMO_PASSWORD = "admin123";
-const SESSION_KEY = "itHelpDeskLoggedIn";
-const USER_KEY = "itHelpDeskCurrentUser";
+"use strict";
 
-// STORAGE SETTINGS
-const STORAGE_KEY = "itHelpDeskTickets";
+/* =====================================
+   STORAGE AND DEFAULT ACCOUNTS
+===================================== */
+
+const TICKET_KEY = "itHelpDeskTickets";
 const ACTIVITY_KEY = "itHelpDeskActivityLog";
-const BACKUP_FORMAT = "it-help-desk-backup";
-const BACKUP_VERSION = 1;
-
-const CATEGORIES = ["Hardware", "Software", "Network", "Account"];
-const PRIORITIES = ["Low", "Medium", "High", "Critical"];
-const STATUSES = ["Open", "In Progress", "Resolved", "Closed"];
+const USER_KEY = "itHelpDeskUsers";
 
 let tickets = [];
 let activities = [];
+let users = [];
+let currentUser = null;
 
-const $ = id => document.getElementById(id);
-
-// ==========================================
-// 1. LOGIN AND LOGOUT
-// ==========================================
-
-const loginPage = $("loginPage");
-const appLayout = $("appLayout");
-const loginForm = $("loginForm");
-const loginUsername = $("loginUsername");
-const loginPassword = $("loginPassword");
-const loginMessage = $("loginMessage");
-const togglePassword = $("togglePassword");
-
-function showLogin() {
-  loginPage.classList.remove("hidden");
-  appLayout.classList.add("hidden");
-  loginForm.reset();
-  loginMessage.textContent = "";
-}
-
-function showDashboard() {
-  loginPage.classList.add("hidden");
-  appLayout.classList.remove("hidden");
-
-  const username = sessionStorage.getItem(USER_KEY) || "admin";
-  $("sidebarUsername").textContent = username;
-  $("welcomeUser").textContent = "Welcome, " + username;
-
-  initializeApp();
-}
-
-loginForm.addEventListener("submit", function(event) {
-  event.preventDefault();
-
-  const username = loginUsername.value.trim();
-  const password = loginPassword.value;
-
-  if (username === DEMO_USERNAME && password === DEMO_PASSWORD) {
-    sessionStorage.setItem(SESSION_KEY, "true");
-    sessionStorage.setItem(USER_KEY, username);
-
-    loginMessage.textContent = "";
-    showDashboard();
-  } else {
-    loginMessage.textContent = "Incorrect username or password.";
-    loginPassword.value = "";
-    loginPassword.focus();
-  }
-});
-
-togglePassword.addEventListener("click", function() {
-  const isPassword = loginPassword.type === "password";
-  loginPassword.type = isPassword ? "text" : "password";
-  togglePassword.textContent = isPassword ? "Hide" : "Show";
-});
-
-$("logoutBtn").addEventListener("click", function() {
-  if (!confirm("Are you sure you want to logout?")) return;
-
-  sessionStorage.removeItem(SESSION_KEY);
-  sessionStorage.removeItem(USER_KEY);
-  showLogin();
-});
-
-function checkLogin() {
-  if (sessionStorage.getItem(SESSION_KEY) === "true") {
-    showDashboard();
-  } else {
-    showLogin();
-  }
-}
-
-// ==========================================
-// 2. STORAGE AND DATA
-// ==========================================
-
-function normalizeTicket(item) {
-  if (!item || typeof item !== "object") return null;
-
-  const id = String(item.id ?? item.ticketId ?? "").trim();
-  if (!id) return null;
-
-  const category = String(item.category ?? "Software");
-  const priority = String(item.priority ?? "Medium");
-  const status = String(item.status ?? "Open");
-
-  return {
-    id,
-    employee: String(item.employee ?? item.employeeName ?? "Unknown Employee"),
-    issue: String(item.issue ?? item.issueTitle ?? "Untitled Issue"),
-    category: CATEGORIES.includes(category) ? category : "Software",
-    priority: PRIORITIES.includes(priority) ? priority : "Medium",
-    description: String(item.description ?? "No description provided."),
-    status: STATUSES.includes(status) ? status : "Open"
-  };
-}
-
-function loadTickets() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-
-    tickets = Array.isArray(saved)
-      ? saved.map(normalizeTicket).filter(Boolean)
-      : [];
-  } catch (error) {
-    console.error("Ticket loading error:", error);
-    tickets = [];
-  }
+function readStorage(key, fallback) {
+    try {
+        const value = JSON.parse(localStorage.getItem(key));
+        return value === null ? fallback : value;
+    } catch {
+        return fallback;
+    }
 }
 
 function saveTickets() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
-    return true;
-  } catch (error) {
-    console.error("Ticket saving error:", error);
-    alert("Unable to save tickets. Check browser storage.");
-    return false;
-  }
-}
-
-function loadActivities() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || "[]");
-    activities = Array.isArray(saved) ? saved : [];
-  } catch (error) {
-    console.error("Activity loading error:", error);
-    activities = [];
-  }
+    localStorage.setItem(TICKET_KEY, JSON.stringify(tickets));
 }
 
 function saveActivities() {
-  try {
     localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activities));
-  } catch (error) {
-    console.error("Activity saving error:", error);
-    alert("Unable to save the activity log.");
-  }
 }
 
-// ==========================================
-// 3. ACTIVITY LOG
-// ==========================================
-
-function logActivity(action, ticketId, details) {
-  const username = sessionStorage.getItem(USER_KEY) || "admin";
-
-  activities.unshift({
-    date: new Date().toISOString(),
-    action,
-    ticketId: ticketId || "-",
-    details,
-    user: username
-  });
-
-  // Keep the latest 500 activity records.
-  activities = activities.slice(0, 500);
-
-  saveActivities();
-  displayActivities();
+function saveUsers() {
+    localStorage.setItem(USER_KEY, JSON.stringify(users));
 }
 
-function displayActivities() {
-  const list = $("activityList");
-  const term = $("activitySearch").value.trim().toLowerCase();
-  const filter = $("activityFilter").value;
+function initializeStorage() {
+    tickets = readStorage(TICKET_KEY, []);
+    activities = readStorage(ACTIVITY_KEY, []);
+    users = readStorage(USER_KEY, null);
 
-  list.replaceChildren();
+    if (!Array.isArray(tickets)) tickets = [];
+    if (!Array.isArray(activities)) activities = [];
 
-  const filtered = activities.filter(item => {
-    const searchable = [
-      item.action, item.ticketId, item.details, item.user
-    ].join(" ").toLowerCase();
+    if (!Array.isArray(users)) {
+        users = [
+            {
+                username: "admin",
+                password: "admin123",
+                role: "admin"
+            },
+            {
+                username: "employee",
+                password: "employee123",
+                role: "employee"
+            }
+        ];
+        saveUsers();
+    }
 
-    return searchable.includes(term) &&
-      (filter === "All" || item.action === filter);
-  });
-
-  $("activitySummary").textContent =
-    "Showing " + filtered.length + " of " + activities.length + " activities";
-
-  if (filtered.length === 0) {
-    const row = list.insertRow();
-    const cell = row.insertCell();
-    cell.colSpan = 5;
-    cell.className = "empty-message";
-    cell.textContent = "No activity found.";
-    return;
-  }
-
-  filtered.forEach(item => {
-    const row = list.insertRow();
-    const dateCell = row.insertCell();
-    const actionCell = row.insertCell();
-    const idCell = row.insertCell();
-    const detailsCell = row.insertCell();
-    const userCell = row.insertCell();
-
-    const date = new Date(item.date);
-    dateCell.textContent = isNaN(date.getTime())
-      ? "Unknown date" : date.toLocaleString();
-
-    actionCell.textContent = item.action;
-    idCell.textContent = item.ticketId;
-    detailsCell.textContent = item.details;
-    userCell.textContent = item.user;
-  });
+    saveTickets();
+    saveActivities();
 }
 
-$("activitySearch").addEventListener("input", displayActivities);
-$("activityFilter").addEventListener("change", displayActivities);
+initializeStorage();
 
-$("clearActivityBtn").addEventListener("click", function() {
-  if (!confirm("Clear all activity history?")) return;
+/* =====================================
+   HELPER FUNCTIONS
+===================================== */
 
-  activities = [];
-  saveActivities();
-  displayActivities();
-});
-
-// ==========================================
-// 4. TICKET ID AND VALIDATION
-// ==========================================
-
-function generateTicketId() {
-  let highest = 0;
-
-  tickets.forEach(ticket => {
-    const match = ticket.id.match(/^TKT-(\d+)$/);
-    if (match) highest = Math.max(highest, Number(match[1]));
-  });
-
-  return "TKT-" + String(highest + 1).padStart(4, "0");
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
-function validateTicket(employee, issue, selectedCategory,
-  selectedPriority, ticketDescription, editingId = null) {
-
-  if (employee.trim().length < 2) {
-    return "Employee name must contain at least 2 characters.";
-  }
-
-  if (issue.trim().length < 5) {
-    return "Issue title must contain at least 5 characters.";
-  }
-
-  if (!CATEGORIES.includes(selectedCategory)) {
-    return "Please select a valid category.";
-  }
-
-  if (!PRIORITIES.includes(selectedPriority)) {
-    return "Please select a valid priority.";
-  }
-
-  if (ticketDescription.trim().length < 10) {
-    return "Description must contain at least 10 characters.";
-  }
-
-  const duplicate = tickets.some(ticket =>
-    ticket.id !== editingId &&
-    ticket.employee.trim().toLowerCase() === employee.trim().toLowerCase() &&
-    ticket.issue.trim().toLowerCase() === issue.trim().toLowerCase()
-  );
-
-  if (duplicate) {
-    return "A ticket with this employee and issue already exists.";
-  }
-
-  return "";
+function makeId() {
+    return "TKT-" + Date.now() + "-" +
+        Math.floor(Math.random() * 1000);
 }
 
-// ==========================================
-// 5. DASHBOARD STATISTICS
-// ==========================================
-
-function countByStatus(status) {
-  return tickets.filter(ticket => ticket.status === status).length;
+function formatDate(date) {
+    return new Date(date).toLocaleString();
 }
 
-function updateStatistics() {
-  $("totalCount").textContent = tickets.length;
-  $("openCount").textContent = countByStatus("Open");
-  $("progressCount").textContent = countByStatus("In Progress");
-  $("resolvedCount").textContent = countByStatus("Resolved");
-  $("closedCount").textContent = countByStatus("Closed");
-
-  updatePriorityAnalytics();
-  updateCompletionAnalytics();
-  displayRecentTickets();
+function isAdmin() {
+    return currentUser && currentUser.role === "admin";
 }
 
-function updatePriorityAnalytics() {
-  const total = tickets.length;
-  const levels = ["Critical", "High", "Medium", "Low"];
+function logActivity(action, details) {
+    if (!currentUser) return;
 
-  levels.forEach(level => {
-    const count = tickets.filter(t => t.priority === level).length;
-    const id = level.toLowerCase();
-
-    $(id + "Count").textContent = count;
-    $(id + "Bar").style.width =
-      total ? (count / total * 100) + "%" : "0%";
-  });
-}
-
-function updateCompletionAnalytics() {
-  const completed = countByStatus("Resolved") + countByStatus("Closed");
-  const percentage = tickets.length
-    ? Math.round(completed / tickets.length * 100) : 0;
-
-  $("completionRate").textContent = percentage + "%";
-  $("completionBar").style.width = percentage + "%";
-  $("completionText").textContent =
-    completed + " of " + tickets.length + " tickets completed";
-}
-
-// ==========================================
-// 6. BADGES AND TICKET DROPDOWNS
-// ==========================================
-
-function createBadge(value) {
-  const badge = document.createElement("span");
-  badge.className = "badge status-" + value.toLowerCase().replace(/\s+/g, "-");
-  badge.textContent = value;
-  return badge;
-}
-
-function createTicketSelect(value, options, field, ticketId) {
-  const select = document.createElement("select");
-  select.className = "ticket-select";
-  select.dataset.ticketId = ticketId;
-  select.dataset.field = field;
-
-  options.forEach(option => {
-    const element = document.createElement("option");
-    element.value = option;
-    element.textContent = option;
-    element.selected = option === value;
-    select.appendChild(element);
-  });
-
-  return select;
-}
-
-function createActionButton(label, action, ticketId) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = label;
-  button.dataset.action = action;
-  button.dataset.id = ticketId;
-  button.className = "action-btn " + action + "-btn";
-  return button;
-}
-
-// ==========================================
-// 7. SEARCH AND DISPLAY TICKETS
-// ==========================================
-
-function getFilteredTickets() {
-  const term = $("searchInput").value.trim().toLowerCase();
-  const status = $("filterStatus").value;
-
-  return tickets.filter(ticket => {
-    const matchesSearch = [
-      ticket.id, ticket.employee, ticket.issue,
-      ticket.category, ticket.description
-    ].join(" ").toLowerCase().includes(term);
-
-    const matchesStatus = status === "All" || ticket.status === status;
-    return matchesSearch && matchesStatus;
-  });
-}
-
-function displayTickets() {
-  const list = $("ticketList");
-  list.replaceChildren();
-
-  const filtered = getFilteredTickets();
-
-  $("ticketSummary").textContent =
-    "Showing " + filtered.length + " of " + tickets.length + " tickets";
-
-  if (filtered.length === 0) {
-    const row = list.insertRow();
-    const cell = row.insertCell();
-    cell.colSpan = 7;
-    cell.className = "empty-message";
-    cell.textContent = tickets.length
-      ? "No matching tickets found." : "No tickets available. Create your first ticket.";
-    return;
-  }
-
-  filtered.forEach(ticket => {
-    const row = list.insertRow();
-
-    [
-      ticket.id,
-      ticket.employee,
-      ticket.issue,
-      ticket.category
-    ].forEach(value => {
-      row.insertCell().textContent = value;
+    activities.unshift({
+        id: Date.now() + Math.random(),
+        date: new Date().toISOString(),
+        username: currentUser.username,
+        action,
+        details
     });
 
-    row.insertCell().appendChild(
-      createTicketSelect(ticket.priority, PRIORITIES, "priority", ticket.id)
+    activities = activities.slice(0, 500);
+    saveActivities();
+    renderActivities();
+}
+
+/* =====================================
+   LOGIN AND LOGOUT
+===================================== */
+
+const loginScreen = document.getElementById("loginScreen");
+const appScreen = document.getElementById("appScreen");
+const loginForm = document.getElementById("loginForm");
+
+document.getElementById("togglePassword").addEventListener("click", () => {
+    const password = document.getElementById("loginPassword");
+    const button = document.getElementById("togglePassword");
+
+    password.type = password.type === "password" ? "text" : "password";
+    button.textContent = password.type === "password" ? "Show" : "Hide";
+});
+
+loginForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    const username = document.getElementById("loginUsername")
+        .value.trim();
+
+    const password = document.getElementById("loginPassword").value;
+
+    const user = users.find(item =>
+        item.username.toLowerCase() === username.toLowerCase() &&
+        item.password === password
     );
 
-    row.insertCell().appendChild(
-      createTicketSelect(ticket.status, STATUSES, "status", ticket.id)
+    if (!user) {
+        document.getElementById("loginError").textContent =
+            "Invalid username or password.";
+        return;
+    }
+
+    currentUser = {
+        username: user.username,
+        role: user.role
+    };
+
+    sessionStorage.setItem(
+        "itHelpDeskCurrentUser",
+        JSON.stringify(currentUser)
     );
 
-    const actions = row.insertCell();
-    actions.append(
-      createActionButton("View", "view", ticket.id),
-      createActionButton("Edit", "edit", ticket.id),
-      createActionButton("Delete", "delete", ticket.id)
-    );
-  });
-}
+    document.getElementById("loginError").textContent = "";
 
-function displayRecentTickets() {
-  const container = $("recentTickets");
-  container.replaceChildren();
-
-  if (tickets.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "empty-message";
-    empty.textContent = "No recent tickets available.";
-    container.appendChild(empty);
-    return;
-  }
-
-  tickets.slice(-5).reverse().forEach(ticket => {
-    const item = document.createElement("div");
-    item.className = "recent-ticket";
-
-    const info = document.createElement("div");
-    const heading = document.createElement("h4");
-    const employee = document.createElement("p");
-
-    heading.textContent = ticket.id + " — " + ticket.issue;
-    employee.textContent = ticket.employee;
-
-    info.append(heading, employee);
-    item.append(info, createBadge(ticket.status));
-    container.appendChild(item);
-  });
-}
-
-// ==========================================
-// 8. CREATE TICKET
-// ==========================================
-
-$("ticketForm").addEventListener("submit", function(event) {
-  event.preventDefault();
-
-  const employee = $("employeeName").value.trim();
-  const issue = $("issueTitle").value.trim();
-  const selectedCategory = $("category").value;
-  const selectedPriority = $("priority").value;
-  const ticketDescription = $("description").value.trim();
-
-  const error = validateTicket(
-    employee, issue, selectedCategory,
-    selectedPriority, ticketDescription
-  );
-
-  if (error) {
-    alert(error);
-    return;
-  }
-
-  const ticket = {
-    id: generateTicketId(),
-    employee,
-    issue,
-    category: selectedCategory,
-    priority: selectedPriority,
-    description: ticketDescription,
-    status: "Open"
-  };
-
-  tickets.push(ticket);
-
-  if (!saveTickets()) {
-    tickets.pop();
-    return;
-  }
-
-  logActivity("Created", ticket.id, "New support ticket created.");
-  this.reset();
-  refreshDashboard();
-  alert("Support ticket created successfully!");
+    showApplication();
 });
 
-// ==========================================
-// 9. EDIT TICKET
-// ==========================================
+function showApplication() {
+    loginScreen.classList.add("hidden");
+    appScreen.classList.remove("hidden");
 
-function editTicket(ticketId) {
-  const ticket = tickets.find(item => item.id === ticketId);
-  if (!ticket) return;
+    document.getElementById("currentUser").textContent =
+        currentUser.username;
 
-  const oldTicket = { ...ticket };
+    document.getElementById("sidebarUser").textContent =
+        "Logged in: " + currentUser.username;
 
-  const employee = prompt("Employee name:", ticket.employee);
-  if (employee === null) return;
+    document.getElementById("currentRole").textContent =
+        currentUser.role.toUpperCase();
 
-  const issue = prompt("Issue title:", ticket.issue);
-  if (issue === null) return;
-
-  const category = prompt(
-    "Category (Hardware, Software, Network, Account):",
-    ticket.category
-  );
-  if (category === null) return;
-
-  const priority = prompt(
-    "Priority (Low, Medium, High, Critical):",
-    ticket.priority
-  );
-  if (priority === null) return;
-
-  const description = prompt("Description:", ticket.description);
-  if (description === null) return;
-
-  const error = validateTicket(
-    employee, issue, category, priority, description, ticketId
-  );
-
-  if (error) {
-    alert(error);
-    return;
-  }
-
-  ticket.employee = employee.trim();
-  ticket.issue = issue.trim();
-  ticket.category = category;
-  ticket.priority = priority;
-  ticket.description = description.trim();
-
-  if (!saveTickets()) {
-    Object.assign(ticket, oldTicket);
-    return;
-  }
-
-  logActivity("Updated", ticketId, "Ticket information updated.");
-  refreshDashboard();
-  alert("Ticket updated successfully!");
-}
-
-// ==========================================
-// 10. DELETE TICKET
-// ==========================================
-
-function deleteTicket(ticketId) {
-  const index = tickets.findIndex(item => item.id === ticketId);
-  if (index === -1) return;
-
-  if (!confirm("Delete ticket " + ticketId + "?")) return;
-
-  const removed = tickets.splice(index, 1)[0];
-
-  if (!saveTickets()) {
-    tickets.splice(index, 0, removed);
-    return;
-  }
-
-  closeTicketModal();
-  logActivity("Deleted", ticketId, "Ticket deleted: " + removed.issue);
-  refreshDashboard();
-  alert("Ticket deleted successfully!");
-}
-
-// ==========================================
-// 11. VIEW TICKET DETAILS
-// ==========================================
-
-function addDetail(label, value) {
-  const item = document.createElement("div");
-  item.className = "detail-item";
-
-  const title = document.createElement("strong");
-  title.textContent = label;
-
-  const content = document.createElement("span");
-  content.textContent = value;
-
-  item.append(title, content);
-  $("ticketDetails").appendChild(item);
-}
-
-function viewTicket(ticketId) {
-  const ticket = tickets.find(item => item.id === ticketId);
-  if (!ticket) return;
-
-  $("ticketDetails").replaceChildren();
-  $("modalTitle").textContent = "Ticket " + ticket.id;
-
-  addDetail("Ticket ID", ticket.id);
-  addDetail("Employee", ticket.employee);
-  addDetail("Issue", ticket.issue);
-  addDetail("Category", ticket.category);
-  addDetail("Priority", ticket.priority);
-  addDetail("Status", ticket.status);
-  addDetail("Description", ticket.description);
-
-  $("ticketModal").classList.add("show");
-  $("ticketModal").setAttribute("aria-hidden", "false");
-}
-
-function closeTicketModal() {
-  $("ticketModal").classList.remove("show");
-  $("ticketModal").setAttribute("aria-hidden", "true");
-}
-
-$("closeModal").addEventListener("click", closeTicketModal);
-
-$("ticketModal").addEventListener("click", function(event) {
-  if (event.target === this) closeTicketModal();
-});
-
-document.addEventListener("keydown", function(event) {
-  if (event.key === "Escape") closeTicketModal();
-});
-
-// ==========================================
-// 12. TABLE ACTIONS AND STATUS UPDATES
-// ==========================================
-
-$("ticketList").addEventListener("click", function(event) {
-  const button = event.target.closest("button[data-action]");
-  if (!button) return;
-
-  const action = button.dataset.action;
-  const id = button.dataset.id;
-
-  if (action === "view") viewTicket(id);
-  if (action === "edit") editTicket(id);
-  if (action === "delete") deleteTicket(id);
-});
-
-$("ticketList").addEventListener("change", function(event) {
-  const select = event.target.closest("select[data-ticket-id]");
-  if (!select) return;
-
-  const ticket = tickets.find(item => item.id === select.dataset.ticketId);
-  if (!ticket) return;
-
-  const field = select.dataset.field;
-  const newValue = select.value;
-  const oldValue = ticket[field];
-
-  if (field === "priority" && !PRIORITIES.includes(newValue)) return;
-  if (field === "status" && !STATUSES.includes(newValue)) return;
-
-  if (oldValue === newValue) return;
-
-  ticket[field] = newValue;
-
-  if (!saveTickets()) {
-    ticket[field] = oldValue;
-    displayTickets();
-    return;
-  }
-
-  if (field === "status") {
-    logActivity(
-      "Status Changed", ticket.id,
-      "Status changed from " + oldValue + " to " + newValue + "."
-    );
-  } else {
-    logActivity(
-      "Updated", ticket.id,
-      "Priority changed from " + oldValue + " to " + newValue + "."
-    );
-  }
-
-  refreshDashboard();
-});
-
-// ==========================================
-// 13. SEARCH AND FILTER EVENTS
-// ==========================================
-
-$("searchInput").addEventListener("input", displayTickets);
-$("filterStatus").addEventListener("change", displayTickets);
-
-// ==========================================
-// 14. CSV EXPORT
-// ==========================================
-
-function escapeCSV(value) {
-  let text = String(value ?? "");
-
-  if (/^[\s]*[=+\-@]/.test(text)) {
-    text = "'" + text;
-  }
-
-  return '"' + text.replace(/"/g, '""') + '"';
-}
-
-function exportTicketsToCSV() {
-  if (tickets.length === 0) {
-    alert("No tickets available to export.");
-    return;
-  }
-
-  const headers = [
-    "Ticket ID", "Employee", "Issue", "Category",
-    "Priority", "Status", "Description"
-  ];
-
-  const rows = tickets.map(ticket => [
-    ticket.id, ticket.employee, ticket.issue,
-    ticket.category, ticket.priority,
-    ticket.status, ticket.description
-  ]);
-
-  const csv = [
-    headers.map(escapeCSV).join(","),
-    ...rows.map(row => row.map(escapeCSV).join(","))
-  ].join("\r\n");
-
-  const blob = new Blob(["\uFEFF" + csv], {
-    type: "text/csv;charset=utf-8;"
-  });
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = "IT-Help-Desk-Report-" +
-    new Date().toISOString().slice(0, 10) + ".csv";
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-$("exportCsvBtn").addEventListener("click", exportTicketsToCSV);
-
-// ==========================================
-// 15. JSON BACKUP
-// ==========================================
-
-function exportTicketsToJSON() {
-  const backup = {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    exportedAt: new Date().toISOString(),
-    ticketCount: tickets.length,
-    tickets,
-    activities
-  };
-
-  const blob = new Blob(
-    [JSON.stringify(backup, null, 2)],
-    { type: "application/json" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = "IT-Help-Desk-Backup-" +
-    new Date().toISOString().slice(0, 10) + ".json";
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-
-  $("backupStatus").textContent = "Backup downloaded.";
-}
-
-$("backupJsonBtn").addEventListener("click", exportTicketsToJSON);
-
-// ==========================================
-// 16. JSON RESTORE
-// ==========================================
-
-$("restoreJsonBtn").addEventListener("click", function() {
-  $("restoreJsonInput").click();
-});
-
-$("restoreJsonInput").addEventListener("change", async function() {
-  const file = this.files[0];
-  if (!file) return;
-
-  try {
-    if (file.size > 5 * 1024 * 1024) {
-      throw new Error("Backup file is too large. Maximum size is 5 MB.");
-    }
-
-    const content = await file.text();
-    const backup = JSON.parse(content);
-
-    const backupTickets = Array.isArray(backup)
-      ? backup
-      : backup.tickets;
-
-    if (!Array.isArray(backupTickets)) {
-      throw new Error("Invalid backup file: ticket data is missing.");
-    }
-
-    if (!Array.isArray(backup) && backup.format !== BACKUP_FORMAT) {
-      throw new Error("This is not an IT Help Desk backup file.");
-    }
-
-    const restored = backupTickets.map(normalizeTicket);
-
-    if (restored.some(ticket => ticket === null)) {
-      throw new Error("Backup contains an invalid ticket record.");
-    }
-
-    const ids = restored.map(ticket => ticket.id);
-    if (new Set(ids).size !== ids.length) {
-      throw new Error("Backup contains duplicate ticket IDs.");
-    }
-
-    if (!confirm("Restore " + restored.length +
-      " tickets? This will replace your current ticket list.")) {
-      this.value = "";
-      return;
-    }
-
-    const oldTickets = tickets;
-    tickets = restored;
-
-    if (!saveTickets()) {
-      tickets = oldTickets;
-      this.value = "";
-      return;
-    }
-
-    if (!Array.isArray(backup) && Array.isArray(backup.activities)) {
-      activities = backup.activities.slice(0, 500);
-      saveActivities();
-    }
-
-    logActivity(
-      "Backup Restored", "-",
-      "Restored " + tickets.length + " tickets from JSON backup."
-    );
-
-    refreshDashboard();
-    $("backupStatus").textContent = "Backup restored successfully.";
-    alert("Backup restored successfully!");
-
-  } catch (error) {
-    alert(error.message || "Unable to restore backup.");
-    $("backupStatus").textContent = "Restore failed.";
-  }
-
-  this.value = "";
-});
-
-// ==========================================
-// 17. SIDEBAR NAVIGATION
-// ==========================================
-
-document.querySelectorAll(".nav-link").forEach(link => {
-  link.addEventListener("click", function() {
-    document.querySelectorAll(".nav-link").forEach(item => {
-      item.classList.remove("active");
+    document.querySelectorAll(".admin-only").forEach(element => {
+        element.classList.toggle("hidden", !isAdmin());
     });
 
-    this.classList.add("active");
-  });
+    document.getElementById("employeeName").value =
+        currentUser.role === "employee" ? currentUser.username : "";
+
+    showPage("dashboardPage");
+    renderAll();
+}
+
+document.getElementById("logoutBtn").addEventListener("click", () => {
+    sessionStorage.removeItem("itHelpDeskCurrentUser");
+    currentUser = null;
+
+    appScreen.classList.add("hidden");
+    loginScreen.classList.remove("hidden");
+    loginForm.reset();
+
+    document.getElementById("loginError").textContent = "";
 });
 
-// ==========================================
-// 18. REFRESH AND INITIALIZE
-// ==========================================
+/* Restore the current browser session */
 
-function refreshDashboard() {
-  displayTickets();
-  updateStatistics();
-  displayActivities();
+try {
+    const savedUser = JSON.parse(
+        sessionStorage.getItem("itHelpDeskCurrentUser")
+    );
+
+    if (savedUser) {
+        const validUser = users.find(user =>
+            user.username === savedUser.username &&
+            user.role === savedUser.role
+        );
+
+        if (validUser) {
+            currentUser = {
+                username: validUser.username,
+                role: validUser.role
+            };
+            showApplication();
+        }
+    }
+} catch {
+    sessionStorage.removeItem("itHelpDeskCurrentUser");
 }
 
-function initializeApp() {
-  loadTickets();
-  loadActivities();
-  refreshDashboard();
+/* =====================================
+   NAVIGATION
+===================================== */
 
-  console.log("IT Help Desk loaded.");
-  console.log("Tickets:", tickets.length);
-  console.log("Activities:", activities.length);
+const pageNames = {
+    dashboardPage: "Dashboard",
+    ticketsPage: "Ticket Management",
+    usersPage: "Manage Users",
+    activityPage: "Activity Log"
+};
+
+function showPage(pageId) {
+    if (pageId === "usersPage" && !isAdmin()) {
+        pageId = "dashboardPage";
+    }
+
+    document.querySelectorAll(".page").forEach(page => {
+        page.classList.add("hidden");
+    });
+
+    document.getElementById(pageId).classList.remove("hidden");
+
+    document.querySelectorAll(".nav-btn").forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.dataset.page === pageId
+        );
+    });
+
+    document.getElementById("pageHeading").textContent =
+        pageNames[pageId] || "Dashboard";
+
+    if (pageId === "usersPage") renderUsers();
+    if (pageId === "activityPage") renderActivities();
 }
 
-// Start by checking whether an admin session exists.
-checkLogin();
+document.querySelectorAll(".nav-btn").forEach(button => {
+    button.addEventListener("click", () => {
+        showPage(button.dataset.page);
+    });
+});
+
+/* =====================================
+   TICKET ACCESS CONTROL
+===================================== */
+
+function visibleTickets() {
+    if (isAdmin()) return tickets;
+
+    return tickets.filter(ticket =>
+        ticket.createdBy === currentUser.username
+    );
+}
+
+function getTicketById(id) {
+    return tickets.find(ticket => ticket.id === id);
+}
+
+/* =====================================
+   CREATE AND EDIT TICKETS
+===================================== */
+
+const ticketForm = document.getElementById("ticketForm");
+
+ticketForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    const editingId =
+        document.getElementById("editingTicketId").value;
+
+    const employee = document.getElementById("employeeName")
+        .value.trim();
+
+    const title = document.getElementById("issueTitle")
+        .value.trim();
+
+    const category = document.getElementById("category").value;
+    const priority = document.getElementById("priority").value;
+
+    const description = document.getElementById("description")
+        .value.trim();
+
+    if (!employee || !title || !category || !priority || !description) {
+        alert("Please complete all ticket fields.");
+        return;
+    }
+
+    if (editingId) {
+        if (!isAdmin()) {
+            alert("Only administrators can edit tickets.");
+            return;
+        }
+
+        const ticket = getTicketById(editingId);
+
+        if (!ticket) return;
+
+        ticket.employee = employee;
+        ticket.title = title;
+        ticket.category = category;
+        ticket.priority = priority;
+        ticket.description = description;
+        ticket.updatedAt = new Date().toISOString();
+
+        saveTickets();
+        logActivity("Updated", "Updated ticket " + ticket.id);
+        alert("Ticket updated successfully.");
+
+    } else {
+        const ticket = {
+            id: makeId(),
+            employee,
+            title,
+            category,
+            priority,
+            description,
+            status: "Open",
+            createdBy: currentUser.username,
+            createdByRole: currentUser.role,
+            createdAt: new Date().toISOString()
+        };
+
+        tickets.unshift(ticket);
+        saveTickets();
+
+        logActivity("Created", "Created ticket " + ticket.id);
+        alert("Ticket created successfully.");
+    }
+
+    resetTicketForm();
+    renderAll();
+});
+
+function resetTicketForm() {
+    ticketForm.reset();
+    document.getElementById("editingTicketId").value = "";
+
+    document.getElementById("ticketSubmitBtn").textContent =
+        "Create Ticket";
+
+    document.getElementById("cancelEditBtn")
+        .classList.add("hidden");
+
+    document.getElementById("employeeName").value =
+        isAdmin() ? "" : currentUser.username;
+}
+
+document.getElementById("cancelEditBtn").addEventListener("click", () => {
+    resetTicketForm();
+});
+
+function editTicket(id) {
+    if (!isAdmin()) {
+        alert("You do not have permission to edit tickets.");
+        return;
+    }
+
+    const ticket = getTicketById(id);
+    if (!ticket) return;
+
+    document.getElementById("editingTicketId").value = ticket.id;
+    document.getElementById("employeeName").value = ticket.employee;
+    document.getElementById("issueTitle").value = ticket.title;
+    document.getElementById("category").value = ticket.category;
+    document.getElementById("priority").value = ticket.priority;
+    document.getElementById("description").value = ticket.description;
+
+    document.getElementById("ticketSubmitBtn").textContent =
+        "Update Ticket";
+
+    document.getElementById("cancelEditBtn")
+        .classList.remove("hidden");
+
+    showPage("ticketsPage");
+    document.getElementById("employeeName").focus();
+}
+
+function viewTicket(id) {
+    const ticket = getTicketById(id);
+
+    if (!ticket) return;
+
+    if (!isAdmin() && ticket.createdBy !== currentUser.username) {
+        alert("You cannot view this ticket.");
+        return;
+    }
+
+    alert(
+        "Ticket ID: " + ticket.id +
+        "\nEmployee: " + ticket.employee +
+        "\nIssue: " + ticket.title +
+        "\nCategory: " + ticket.category +
+        "\nPriority: " + ticket.priority +
+        "\nStatus: " + ticket.status +
+        "\nCreated By: " + (ticket.createdBy || "Legacy ticket") +
+        "\nDescription: " + ticket.description
+    );
+}
+
+function deleteTicket(id) {
+    if (!isAdmin()) {
+        alert("Only administrators can delete tickets.");
+        return;
+    }
+
+    const ticket = getTicketById(id);
+    if (!ticket) return;
+
+    if (!confirm("Are you sure you want to delete " + id + "?")) {
+        return;
+    }
+
+    tickets = tickets.filter(item => item.id !== id);
+    saveTickets();
+
+    logActivity("Deleted", "Deleted ticket " + id);
+    renderAll();
+}
+
+function changeTicketStatus(id, newStatus) {
+    if (!isAdmin()) {
+        alert("Only administrators can change ticket status.");
+        return;
+    }
+
+    const ticket = getTicketById(id);
+    if (!ticket) return;
+
+    const oldStatus = ticket.status;
+    if (oldStatus === newStatus) return;
+
+    ticket.status = newStatus;
+    ticket.updatedAt = new Date().toISOString();
+
+    saveTickets();
+
+    logActivity(
+        "Status Changed",
+        ticket.id + ": " + oldStatus + " → " + newStatus
+    );
+
+    renderAll();
+}
+
+/* =====================================
+   TICKET TABLE AND FILTERS
+===================================== */
+
+function statusClass(status) {
+    return "status-" + status.toLowerCase().replace(/\s+/g, "-");
+}
+
+function renderTickets() {
+    const search = document.getElementById("searchInput")
+        .value.toLowerCase();
+
+    const filter = document.getElementById("filterStatus").value;
+
+    const filtered = visibleTickets().filter(ticket => {
+        const matchesSearch = [
+            ticket.id,
+            ticket.employee,
+            ticket.title,
+            ticket.category,
+            ticket.priority,
+            ticket.status,
+            ticket.createdBy
+        ].join(" ").toLowerCase().includes(search);
+
+        const matchesStatus =
+            filter === "All" || ticket.status === filter;
+
+        return matchesSearch && matchesStatus;
+    });
+
+    document.getElementById("ticketSummary").textContent =
+        "Showing " + filtered.length + " of " +
+        visibleTickets().length + " tickets";
+
+    const list = document.getElementById("ticketList");
+
+    if (!filtered.length) {
+        list.innerHTML =
+            '<tr><td colspan="8" class="empty-message">No tickets found.</td></tr>';
+        return;
+    }
+
+    list.innerHTML = filtered.map(ticket => {
+        const statusControl = isAdmin()
+            ? `<select onchange="changeTicketStatus('${escapeHTML(ticket.id)}', this.value)">
+                ${["Open", "In Progress", "Resolved", "Closed"].map(status =>
+                    `<option ${ticket.status === status ? "selected" : ""}
+                     value="${status}">${status}</option>`
+                ).join("")}
+               </select>`
+            : `<span class="status ${statusClass(ticket.status)}">
+                ${escapeHTML(ticket.status)}
+               </span>`;
+
+        const adminActions = isAdmin()
+            ? `<button class="action-btn edit-btn"
+                       onclick="editTicket('${escapeHTML(ticket.id)}')">Edit</button>
+               <button class="action-btn delete-btn"
+                       onclick="deleteTicket('${escapeHTML(ticket.id)}')">Delete</button>`
+            : "";
+
+        return `
+            <tr>
+                <td>${escapeHTML(ticket.id)}</td>
+                <td>${escapeHTML(ticket.employee)}</td>
+                <td>${escapeHTML(ticket.title)}</td>
+                <td>${escapeHTML(ticket.category)}</td>
+                <td>${escapeHTML(ticket.priority)}</td>
+                <td>${statusControl}</td>
+                <td>${escapeHTML(ticket.createdBy || "Legacy")}</td>
+                <td>
+                    <button class="action-btn view-btn"
+                        onclick="viewTicket('${escapeHTML(ticket.id)}')">
+                        View
+                    </button>
+                    ${adminActions}
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+document.getElementById("searchInput").addEventListener("input", renderTickets);
+document.getElementById("filterStatus").addEventListener("change", renderTickets);
+
+/* =====================================
+   DASHBOARD AND ANALYTICS
+===================================== */
+
+function renderDashboard() {
+    const list = visibleTickets();
+
+    const count = status =>
+        list.filter(ticket => ticket.status === status).length;
+
+    document.getElementById("totalCount").textContent = list.length;
+    document.getElementById("openCount").textContent = count("Open");
+    document.getElementById("progressCount").textContent =
+        count("In Progress");
+    document.getElementById("resolvedCount").textContent =
+        count("Resolved");
+    document.getElementById("closedCount").textContent =
+        count("Closed");
+
+    const priorities = ["Critical", "High", "Medium", "Low"];
+
+    priorities.forEach(priority => {
+        const total = list.filter(ticket =>
+            ticket.priority === priority
+        ).length;
+
+        const key = priority.toLowerCase();
+
+        document.getElementById(key + "Count").textContent = total;
+
+        document.getElementById(key + "Bar").style.width =
+            (list.length ? total / list.length * 100 : 0) + "%";
+    });
+
+    const completed = count("Resolved") + count("Closed");
+    const rate = list.length ? Math.round(completed / list.length * 100) : 0;
+
+    document.getElementById("completionRate").textContent = rate + "%";
+    document.getElementById("completionBar").style.width = rate + "%";
+    document.getElementById("completionText").textContent =
+        rate + "% completed";
+
+    const recent = list.slice(0, 5);
+    const recentBody = document.getElementById("recentTickets");
+
+    recentBody.innerHTML = recent.length
+        ? recent.map(ticket => `
+            <tr>
+                <td>${escapeHTML(ticket.id)}</td>
+                <td>${escapeHTML(ticket.employee)}</td>
+                <td>${escapeHTML(ticket.title)}</td>
+                <td>
+                    <span class="status ${statusClass(ticket.status)}">
+                        ${escapeHTML(ticket.status)}
+                    </span>
+                </td>
+                <td>${escapeHTML(ticket.priority)}</td>
+            </tr>
+        `).join("")
+        : '<tr><td colspan="5" class="empty-message">No tickets yet.</td></tr>';
+}
+
+/* =====================================
+   USER MANAGEMENT - ADMIN ONLY
+===================================== */
+
+document.getElementById("userForm").addEventListener("submit", event => {
+    event.preventDefault();
+
+    if (!isAdmin()) return;
+
+    const username = document.getElementById("newUsername")
+        .value.trim();
+
+    const password = document.getElementById("newUserPassword").value;
+    const role = document.getElementById("newUserRole").value;
+
+    if (username.length < 3 || password.length < 6) {
+        alert("Username must have at least 3 characters and password at least 6.");
+        return;
+    }
+
+    if (users.some(user =>
+        user.username.toLowerCase() === username.toLowerCase()
+    )) {
+        alert("This username already exists.");
+        return;
+    }
+
+    users.push({ username, password, role });
+    saveUsers();
+
+    logActivity("User Created", "Created " + role + " account: " + username);
+
+    event.target.reset();
+    renderUsers();
+
+    alert("User account created successfully.");
+});
+
+function renderUsers() {
+    if (!isAdmin()) return;
+
+    const list = document.getElementById("userList");
+
+    list.innerHTML = users.map(user => {
+        const isCurrentUser = user.username === currentUser.username;
+        const isDefaultAdmin =
+            user.username === "admin" && user.role === "admin";
+
+        const deleteButton = isCurrentUser || isDefaultAdmin
+            ? '<span>Protected</span>'
+            : `<button class="action-btn delete-btn"
+                onclick="deleteUser('${escapeHTML(user.username)}')">
+                Delete
+               </button>`;
+
+        return `
+            <tr>
+                <td>${escapeHTML(user.username)}</td>
+                <td>${escapeHTML(user.role.toUpperCase())}</td>
+                <td>${deleteButton}</td>
+            </tr>
+        `;
+    }).join("");
+}
+
+function deleteUser(username) {
+    if (!isAdmin()) return;
+
+    const user = users.find(item => item.username === username);
+
+    if (!user) return;
+
+    if (username === currentUser.username || username === "admin") {
+        alert("This account cannot be deleted.");
+        return;
+    }
+
+    if (!confirm("Delete account " + username + "?")) return;
+
+    users = users.filter(item => item.username !== username);
+    saveUsers();
+
+    logActivity("User Deleted", "Deleted account: " + username);
+    renderUsers();
+}
+
+/* =====================================
+   ACTIVITY LOG
+===================================== */
+
+function renderActivities() {
+    if (!currentUser) return;
+
+    const search = document.getElementById("activitySearch")
+        .value.toLowerCase();
+
+    const filter = document.getElementById("activityFilter").value;
+
+    const visible = isAdmin()
+        ? activities
+        : activities.filter(item => item.username === currentUser.username);
+
+    const filtered = visible.filter(item => {
+        const matchesSearch = [
+            item.username,
+            item.action,
+            item.details
+        ].join(" ").toLowerCase().includes(search);
+
+        const matchesFilter =
+            filter === "All" || item.action === filter;
+
+        return matchesSearch && matchesFilter;
+    });
+
+    const list = document.getElementById("activityList");
+
+    list.innerHTML = filtered.length
+        ? filtered.map(item => `
+            <tr>
+                <td>${escapeHTML(formatDate(item.date))}</td>
+                <td>${escapeHTML(item.username)}</td>
+                <td>${escapeHTML(item.action)}</td>
+                <td>${escapeHTML(item.details)}</td>
+            </tr>
+        `).join("")
+        : '<tr><td colspan="4" class="empty-message">No activity found.</td></tr>';
+}
+
+document.getElementById("activitySearch")
+    .addEventListener("input", renderActivities);
+
+document.getElementById("activityFilter")
+    .addEventListener("change", renderActivities);
+
+/* =====================================
+   CSV EXPORT - ADMIN ONLY
+===================================== */
+
+document.getElementById("exportCsvBtn").addEventListener("click", () => {
+    if (!isAdmin()) return;
+
+    const headers = [
+        "Ticket ID", "Employee", "Issue", "Category",
+        "Priority", "Status", "Created By", "Description"
+    ];
+
+    function csvValue(value) {
+        let text = String(value ?? "");
+
+        if (/^[=+\-@\t\r]/.test(text)) {
+            text = "'" + text;
+        }
+
+        return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    const rows = visibleTickets().map(ticket => [
+        ticket.id,
+        ticket.employee,
+        ticket.title,
+        ticket.category,
+        ticket.priority,
+        ticket.status,
+        ticket.createdBy || "",
+        ticket.description
+    ]);
+
+    const csv = [headers, ...rows]
+        .map(row => row.map(csvValue).join(","))
+        .join("\n");
+
+    downloadFile(
+        csv,
+        "it-helpdesk-tickets.csv",
+        "text/csv;charset=utf-8;"
+    );
+});
+
+/* =====================================
+   JSON BACKUP AND RESTORE
+===================================== */
+
+document.getElementById("backupJsonBtn").addEventListener("click", () => {
+    if (!isAdmin()) return;
+
+    const backup = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        tickets,
+        activities
+    };
+
+    downloadFile(
+        JSON.stringify(backup, null, 2),
+        "it-helpdesk-backup.json",
+        "application/json"
+    );
+
+    document.getElementById("backupStatus").textContent =
+        "Backup downloaded successfully.";
+});
+
+document.getElementById("restoreJsonBtn").addEventListener("click", () => {
+    if (!isAdmin()) return;
+
+    document.getElementById("restoreJsonInput").click();
+});
+
+document.getElementById("restoreJsonInput")
+    .addEventListener("change", async event => {
+        if (!isAdmin()) return;
+
+        const file = event.target.files[0];
+        if (!file) return;
+
+        try {
+            const content = await file.text();
+            const backup = JSON.parse(content);
+
+            const restoredTickets = Array.isArray(backup)
+                ? backup
+                : backup.tickets;
+
+            if (!Array.isArray(restoredTickets)) {
+                throw new Error("Invalid backup format.");
+            }
+
+            const restoredActivities = Array.isArray(backup.activities)
+                ? backup.activities
+                : [];
+
+            const validTickets = restoredTickets.filter(ticket =>
+                ticket &&
+                typeof ticket.id === "string" &&
+                typeof ticket.employee === "string" &&
+                typeof ticket.title === "string" &&
+                typeof ticket.description === "string" &&
+                ["Open", "In Progress", "Resolved", "Closed"]
+                    .includes(ticket.status) &&
+                ["Critical", "High", "Medium", "Low"]
+                    .includes(ticket.priority)
+            );
+
+            if (validTickets.length !== restoredTickets.length) {
+                throw new Error("Backup contains invalid ticket records.");
+            }
+
+            if (!confirm("Restore backup? Current ticket and activity data will be replaced.")) {
+                event.target.value = "";
+                return;
+            }
+
+            tickets = validTickets;
+
+            activities = restoredActivities
+                .filter(item =>
+                    item &&
+                    typeof item.username === "string" &&
+                    typeof item.action === "string" &&
+                    typeof item.details === "string"
+                )
+                .slice(0, 500);
+
+            saveTickets();
+            saveActivities();
+
+            logActivity("Backup Restored", "Restored ticket and activity backup.");
+
+            renderAll();
+
+            document.getElementById("backupStatus").textContent =
+                "Backup restored successfully.";
+
+            alert("Backup restored successfully.");
+
+        } catch (error) {
+            alert("Could not restore backup: " + error.message);
+        }
+
+        event.target.value = "";
+    });
+
+/* =====================================
+   DOWNLOAD HELPER
+===================================== */
+
+function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+
+    URL.revokeObjectURL(url);
+}
+
+/* =====================================
+   RENDER ALL APPLICATION DATA
+===================================== */
+
+function renderAll() {
+    if (!currentUser) return;
+
+    renderDashboard();
+    renderTickets();
+    renderActivities();
+
+    if (isAdmin()) renderUsers();
+}
+
+/* =====================================
+   INITIAL APPLICATION SETUP
+===================================== */
+
+if (currentUser) {
+    showApplication();
+}
