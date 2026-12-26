@@ -1,355 +1,80 @@
-# 🖥️ IT Help Desk Management System
+# IT Help Desk Management System
 
-A Professional Web Application for Managing IT Support Tickets and Help Desk Operations
+A responsive, role-based IT Help Desk web application built with **HTML5, CSS3, JavaScript, and Browser Local Storage**. Create, assign, track, comment on, export, and analyze IT support tickets with no backend required.
 
-Manage Support Tickets • Track Issues • Monitor Priorities • Analyze Support Activities
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-14264b?style=for-the-badge)](https://hemanthhemu7.github.io/it-help-desk-management-system/)
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](#technology-stack)
+[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](#technology-stack)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](#technology-stack)
 
-HTML5 | CSS3 | JavaScript | Local Storage
+## Demo Accounts
 
-🌐 View Live Application | 📂 View Repository
+| Role | Username | Password | Access Level |
+| :--- | :--- | :--- | :--- |
+| Administrator | `admin` | `admin123` | Full workspace, user management, ticket assignment, backup/restore, reports |
+| Employee | `employee` | `employee123` | Create & manage own tickets, comment, view own activity |
+| Technician | `technician` | `tech123` | View & update status of assigned tickets, comment |
 
----
+> **Note:** This is a client-side demo application. Do not use it to store real passwords or confidential production data.
 
-📌 1. Project Overview
+## Key Features
 
-IT Help Desk Management System is a responsive, browser-based web application designed to simplify and organize IT support operations through a centralized ticket management dashboard.
+- **Dashboard Overview** — Total, Open, In Progress, Resolved, Closed, and Unread Alert stats, priority breakdown bars, resolution percentage, technician workload, and recent tickets
+- **Ticket Management** — Create, edit, delete (admin), assign technicians (admin), search, and filter by status and priority
+- **Ticket Details & Comments** — Modal view with metadata, role-gated status updates, and threaded conversation comments
+- **Priority & Status Tracking** — Priorities (`Critical`, `High`, `Medium`, `Low`) and statuses (`Open`, `In Progress`, `Resolved`, `Closed`)
+- **Notifications & Activity Log** — Unread alerts badge, mark-all-read / clear actions, and searchable audit trail
+- **Reports & Analytics** — Date-range filtering, monthly ticket trends, priority/status analysis, employee & technician tables, printable report view, and CSV export
+- **User Management (Admin)** — Add, edit, and delete employee, technician, and admin accounts
+- **CSV Export & Admin JSON Backup / Restore** — Download tickets/reports as CSV and back up or restore full workspace state
 
-The application enables users to create, manage, update, search, filter, and monitor IT support tickets efficiently.
+## Technology Stack
 
-It provides a structured platform for tracking technical issues, managing ticket priorities, monitoring resolution statuses, and reviewing support activities.
+| Technology | Purpose |
+| :--- | :--- |
+| HTML5 | Semantic UI markup & accessible modals |
+| CSS3 | Corporate dashboard theme & responsive layout |
+| JavaScript (ES6+) | Role-based workflows, analytics, CSV export, backup/restore |
+| Local Storage / Session Storage | Client-side data persistence and demo session state |
+| GitHub Pages | Live hosting |
 
-The system uses JavaScript and browser Local Storage to maintain ticket records without requiring a backend server or database.
+## Project Structure
 
-This project demonstrates practical implementation of front-end web development concepts, CRUD operations, DOM manipulation, event handling, data persistence, dashboard analytics, and responsive user interface design.
-
-🎯 2. Project Objectives
-
-- Simplify IT support ticket management.
-- Maintain organized technical issue records.
-- Monitor ticket resolution progress.
-- Manage support ticket priorities.
-- Provide centralized access to ticket information.
-- Improve visibility into help desk activities.
-- Reduce manual tracking through a digital dashboard.
-- Demonstrate practical front-end development skills.
-
-✨ 3. Key Features
-
-📊 Dashboard Statistics
-
-- Total number of support tickets.
-- Open ticket count.
-- Pending ticket count.
-- In-progress ticket count.
-- Closed ticket count.
-- Priority-based ticket statistics.
-- Ticket completion percentage.
-- Recent ticket activity.
-
-➕ Ticket Management
-
-- Create new IT support tickets.
-- Generate unique ticket IDs.
-- Record ticket titles and descriptions.
-- Maintain ticket details.
-- Assign ticket priorities.
-- Track ticket statuses.
-
-✏️ Edit and Delete
-
-- Update existing ticket information.
-- Modify ticket descriptions.
-- Change ticket priorities.
-- Update ticket statuses.
-- Delete unwanted tickets.
-
-🔍 Search and Filtering
-
-- Search tickets by ticket ID.
-- Search by title or description.
-- Filter tickets by status.
-- Filter tickets by priority.
-- Combine search and filtering.
-- Quickly locate relevant support requests.
-
-🚦 Priority Management
-
-- Low priority.
-- Medium priority.
-- High priority.
-- Critical priority.
-- Visual priority indicators.
-
-📋 Status Management
-
-- Open.
-- Pending.
-- In Progress.
-- Closed.
-- Status-based visual indicators.
-
-💾 Data Persistence
-
-- Uses browser Local Storage.
-- Automatically saves ticket records.
-- Restores saved tickets after refreshing the browser.
-- Maintains client-side application data.
-- No external database required.
-
-📤 Data Export
-
-- Export ticket information to CSV.
-- Download ticket records for external review.
-- Organize support data for reporting.
-
-🎨 User Interface
-
-- Professional dashboard layout.
-- Statistics cards.
-- Organized ticket management interface.
-- Status-based colour indicators.
-- Priority labels.
-- Responsive mobile-friendly design.
-- Interactive buttons and form controls.
-
-🛡️ Input Validation
-
-- Validates required ticket information.
-- Prevents incomplete form submissions.
-- Provides user feedback for invalid inputs.
-- Supports more reliable ticket entry.
-
-🛠️ 4. Technology Stack
-
-Technology| Purpose
-HTML5| Application structure
-CSS3| Styling and responsive layout
-JavaScript| Application logic and interactions
-Local Storage API| Client-side data persistence
-CSV| Ticket data export
-GitHub| Version control and source code hosting
-GitHub Pages| Application deployment
-Acode| Mobile development environment
-
-🏗️ 5. Project Architecture
-
-The application follows a simple front-end architecture.
-
-Application Architecture
-
-        User Interface
-            (HTML)
-              |
-              v
-      Presentation Layer
-            (CSS)
-              |
-              v
-       Application Logic
-          (JavaScript)
-              |
-       +------+------+
-       |             |
-       v             v
- Ticket Management  Dashboard
-       |             |
-       v             v
-   Local Storage   Analytics
-       |
-       v
-   Saved Ticket Records
-       |
-       v
-     CSV Export
-
-Application Workflow
-
-1. User enters IT support ticket information.
-2. JavaScript validates the submitted information.
-3. Application logic creates a unique ticket record.
-4. Ticket information is stored in Local Storage.
-5. Dashboard displays ticket records and statistics.
-6. Search and filtering retrieve matching tickets.
-7. Edit and delete operations update stored records.
-8. Dashboard analytics reflect ticket changes.
-9. CSV export provides downloadable ticket information.
-
-📁 6. Project Structure
-
+```text
 it-help-desk-management-system/
-│
 ├── index.html
-│   └── Main application structure
-│
 ├── style.css
-│   └── Styling and responsive design
-│
 ├── script.js
-│   └── Application functionality
-│
+├── LICENSE
 └── README.md
-    └── Project documentation
+```
 
-⚙️ 7. Installation and Setup
+## Run Locally
 
-Prerequisites
-
-- A modern web browser.
-- GitHub account (optional for local usage).
-- A text editor such as Acode or VS Code.
-- Internet connection for accessing the live application.
-
-Run Locally
-
-Step 1: Clone the repository.
-
-git clone https://github.com/hemanthhemu7/it-help-desk-management-system.git
-
-Step 2: Navigate to the project directory.
-
+```bash
+git clone https://github.com/Hemanthhemu7/it-help-desk-management-system.git
 cd it-help-desk-management-system
+```
 
-Step 3: Open "index.html" in your browser.
+Open `index.html` in any modern web browser.
 
-Alternatively, download the repository as a ZIP file, extract it, and open "index.html".
-
-No backend server or database installation is required for the current frontend implementation.
-
-🚀 8. How to Use
-
-1. Open the IT Help Desk Management System.
-2. Access the dashboard.
-3. Enter the support ticket title.
-4. Provide the issue description.
-5. Select the appropriate priority.
-6. Create the support ticket.
-7. View the generated ticket in the dashboard.
-8. Update ticket details when necessary.
-9. Change the ticket status as work progresses.
-10. Search and filter tickets to locate specific issues.
-11. Delete records when required.
-12. Export ticket information to CSV.
-13. Refresh the browser to verify saved data.
-
-🧪 9. Testing and Validation
-
-The application was tested through multiple practical development and verification stages.
-
-Development Testing Results
-
-Testing Stage| Result
-Lesson 11 Practical Testing| 14/14 Passed
-Lesson 12 Practical Testing| 18/18 Passed
-Lesson 14 Practical Testing| 7/7 Passed
-Lesson 15 Documentation Testing| 7/7 Passed
-Lesson 16 Final Testing| 10/10 Passed
-Lesson 17 Live Deployment Testing| 10/10 Passed
-Lesson 18 Portfolio Integration| 10/10 Passed
-
-Functional Testing
-
-Test Case| Expected Result
-Create ticket| Ticket appears in dashboard
-Unique ticket ID| Unique ID is generated
-Dashboard statistics| Counts update correctly
-Edit ticket| Updated details are displayed
-Delete ticket| Selected ticket is removed
-Search tickets| Matching records appear
-Status filtering| Selected status records appear
-Priority filtering| Matching priority records appear
-Combined search and filter| Matching records appear
-Local Storage| Records remain after refresh
-CSV export| Ticket data is downloaded
-Mobile responsiveness| Layout adapts to mobile screens
-Form validation| Incomplete submissions are prevented
-
-Testing results reflect the practical test outcomes recorded during project development.
-
-🔐 10. Data Storage and Limitations
-
-The application uses browser Local Storage to store IT support ticket records.
-
-Advantages
-
-- No backend infrastructure required.
-- No database installation required.
-- Data remains available after page refresh.
-- Simple client-side data management.
-- Suitable for frontend application demonstrations.
-
-Current Limitations
-
-- Data is stored locally in the browser.
-- Records are not automatically synchronized between devices.
-- Clearing browser storage may remove saved records.
-- No centralized database is connected.
-- No server-side authentication is implemented.
-- No multi-user access management is available.
-- Local Storage is not suitable for confidential support information.
-
-🔮 11. Future Enhancements
-
-Potential improvements for future versions include:
-
-- User authentication and authorization.
-- Admin and employee dashboards.
-- IT technician assignment.
-- Backend API integration.
-- Database connectivity using MySQL or MongoDB.
-- Role-based access control.
-- Email notifications for ticket updates.
-- Ticket resolution time tracking.
-- Advanced reporting and analytics.
-- Cloud-based data synchronization.
-- Automated ticket backup.
-- Support team performance monitoring.
-
-🌐 12. Live Demo
-
-Experience the deployed IT Help Desk Management System:
-
-Live Website:
+## Live Demo
 
 https://hemanthhemu7.github.io/it-help-desk-management-system/
 
-GitHub Repository:
+## Limitations
 
-https://github.com/hemanthhemu7/it-help-desk-management-system
+- Data is stored locally in the browser and does not sync across devices.
+- Clearing browser storage deletes saved tickets and users.
+- Authentication is simulated on the client side for demonstration purposes.
 
-👨‍💻 13. Developer Information
+## Author
 
-Hemanth M
+**Hemanth M** — Final-year BCA Student, University of Mysore
 
-BCA Final-Year Student
-University of Mysore
+- GitHub: [github.com/Hemanthhemu7](https://github.com/Hemanthhemu7)
+- Portfolio: [hemanthhemu7.github.io](https://hemanthhemu7.github.io)
 
-Areas of Interest:
+## License
 
-- Python Programming
-- Front-End Web Development
-- JavaScript
-- Software Development
-- IT Support and Help Desk Operations
-- Web Application Development
-
-GitHub:
-
-https://github.com/hemanthhemu7
-
-Portfolio:
-
-https://hemanthhemu7.github.io
-
-📜 14. License
-
-This project is developed for educational purposes, practical learning, and professional portfolio demonstration.
-
-Unless a separate license is added to this repository, all rights are reserved by the developer.
-
----
-
-<p align="center">
-  <strong>Built with dedication, practical learning, and continuous improvement.</strong>
-</p><p align="center">
-  Developed by Hemanth M | 2026
-</p>⭐ If you find this project interesting, consider giving the repository a star!
+This project is licensed under the [MIT License](LICENSE).
