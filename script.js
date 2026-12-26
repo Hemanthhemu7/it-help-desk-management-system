@@ -396,6 +396,8 @@ function showApplication() {
   });
 
   fillTechnicianOptions();
+  resetTicketForm();
+  resetUserForm();
   renderNotifications();
   navigateTo("dashboardPage");
 }
@@ -631,6 +633,7 @@ function deleteTicket(id) {
   if (!confirm(`Delete ticket ${ticket.id}? This cannot be undone.`)) return;
 
   tickets = tickets.filter(item => String(item.id) !== String(id));
+  if (String($("editTicketId").value) === String(id)) resetTicketForm();
   saveTickets();
   logActivity("Ticket Deleted", `Deleted ticket ${id}`);
   showToast("Ticket deleted.");
@@ -812,7 +815,7 @@ function resetUserForm() {
   $("editUserId").value = "";
   $("userFormHeading").textContent = "Add New User";
   $("saveUserBtn").textContent = "Add User";
-  $("newPassword").required = false;
+  $("newPassword").required = true;
   $("newPassword").placeholder = "Enter password";
   $("cancelUserEditBtn").classList.add("hidden");
 }
@@ -943,6 +946,7 @@ function deleteUser(id) {
   if (!confirm(`Delete user ${user.username}?`)) return;
 
   users = users.filter(item => String(item.id) !== String(id));
+  if (String($("editUserId").value) === String(id)) resetUserForm();
 
   tickets.forEach(ticket => {
     if (ticket.assignedTo === user.username) ticket.assignedTo = "";
@@ -1217,6 +1221,11 @@ function exportReports() {
 /* BACKUP AND RESTORE */
 
 function backupData() {
+  if (!isAdmin()) {
+    showToast("Only administrators can export full system backups.");
+    return;
+  }
+
   const backup = {
     application: "IT Help Desk Management System",
     version: 1,
@@ -1245,6 +1254,12 @@ function backupData() {
 }
 
 function restoreData(event) {
+  if (!isAdmin()) {
+    showToast("Only administrators can restore backups.");
+    event.target.value = "";
+    return;
+  }
+
   const file = event.target.files[0];
   if (!file) return;
 
