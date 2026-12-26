@@ -65,7 +65,7 @@
       <nav>
         <button class="nav-btn active" data-page="dashboardPage"><span class="nav-icon">▦</span>Dashboard</button>
         <button class="nav-btn" data-page="ticketsPage"><span class="nav-icon">▤</span>Tickets</button>
-        <button class="nav-btn admin-only" data-page="usersPage"><span class="nav-icon">♙</span>User Management</button>
+        <button class="nav-btn admin-only" data-page="usersPage"><span class="nav-icon">👥</span>User Management</button>
         <button class="nav-btn" data-page="activityPage"><span class="nav-icon">◷</span>Activity Log</button>
         <button class="nav-btn" data-page="reportsPage"><span class="nav-icon">▥</span>Reports & Analytics</button>
       </nav>
@@ -86,7 +86,7 @@
         </div>
         <div class="topbar-actions">
           <div class="notification-wrap">
-            <button type="button" id="notificationBtn" class="notification-btn" aria-label="Notifications">♧
+            <button type="button" id="notificationBtn" class="notification-btn" aria-label="Notifications">🔔
               <span id="notificationCount" class="notification-count hidden">0</span>
             </button>
             <div id="notificationPanel" class="notification-panel hidden">
@@ -121,7 +121,7 @@
           <article class="stat-card"><div class="stat-top"><span>In Progress</span><span class="stat-icon purple">⚙</span></div><h2 id="progressCount">0</h2><small>Currently being handled</small></article>
           <article class="stat-card"><div class="stat-top"><span>Resolved</span><span class="stat-icon green">✓</span></div><h2 id="resolvedCount">0</h2><small>Successfully resolved</small></article>
           <article class="stat-card"><div class="stat-top"><span>Closed</span><span class="stat-icon gray">▣</span></div><h2 id="closedCount">0</h2><small>Completed requests</small></article>
-          <article class="stat-card"><div class="stat-top"><span>Unread Alerts</span><span class="stat-icon blue">♧</span></div><h2 id="dashboardUnreadCount">0</h2><small>Notifications for you</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Unread Alerts</span><span class="stat-icon blue">🔔</span></div><h2 id="dashboardUnreadCount">0</h2><small>Notifications for you</small></article>
         </div>
 
         <div class="dashboard-grid">
@@ -168,7 +168,7 @@
 
         <article class="panel">
           <div class="panel-heading"><div><h3>All Tickets</h3><p>Search and manage your support requests.</p></div>
-            <div class="toolbar"><button type="button" id="exportTicketsBtn" class="secondary-btn">Export CSV</button><button type="button" id="backupBtn" class="secondary-btn">Backup JSON</button><button type="button" id="restoreBtn" class="secondary-btn">Restore JSON</button><input type="file" id="restoreFile" accept=".json,application/json" class="hidden"></div>
+            <div class="toolbar"><button type="button" id="exportTicketsBtn" class="secondary-btn">Export CSV</button><button type="button" id="backupBtn" class="secondary-btn admin-only">Backup JSON</button><button type="button" id="restoreBtn" class="secondary-btn admin-only">Restore JSON</button><input type="file" id="restoreFile" accept=".json,application/json" class="hidden"></div>
           </div>
           <div class="filter-row"><input id="ticketSearch" type="search" placeholder="Search tickets..."><select id="statusFilter"><option value="">All Statuses</option><option>Open</option><option>In Progress</option><option>Resolved</option><option>Closed</option></select><select id="priorityFilter"><option value="">All Priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select></div>
           <div class="table-container"><table><thead><tr><th>ID</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Created By</th><th>Assigned To</th><th>Date</th><th>Actions</th></tr></thead><tbody id="ticketTableBody"></tbody></table></div>
