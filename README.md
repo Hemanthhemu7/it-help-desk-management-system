@@ -28,6 +28,15 @@ A responsive, role-based IT Help Desk web application built with **HTML5, CSS3, 
 - **User Management (Admin)** — Add, edit, and delete employee, technician, and admin accounts
 - **CSV Export & Admin JSON Backup / Restore** — Download tickets/reports as CSV and back up or restore full workspace state
 
+## Enterprise v2.0 Upgrades
+
+- **ITIL SLA Engine** — Automatic priority-based SLA deadlines (`Critical: 4h`, `High: 8h`, `Medium: 24h`, `Low: 72h`), live status badges (`On Track`, `Due Soon`, `SLA Breached`, `SLA Met`), and Dashboard SLA Compliance % KPI cards
+- **Drag-and-Drop Kanban Board** — Toggle between **Table** and **Kanban** views on the Tickets page with drag-and-drop status transitions synced to Local Storage
+- **Self-Service Knowledge Base** — Searchable IT troubleshooting guides with ticket-deflection **Solved** counters and one-click **Create Ticket** pre-fill
+- **Command Palette (`Ctrl + K` / `⌘ + K`)** — Quick keyboard navigation across pages, theme toggle, and live ticket search
+- **Dark Mode Toggle** — Persistent corporate slate/navy dark theme
+- **One-Click Demo Role Auto-Fill** — Instant **Use Admin / Use Employee / Use Tech** buttons on the login screen
+
 ## Technology Stack
 
 | Technology | Purpose |

@@ -1,0 +1,482 @@
+/* ==========================================================================
+   IT Help Desk Management System v2.0 — Enterprise Enhancements
+   SLA Engine · Kanban Drag-and-Drop · Knowledge Base · Ctrl+K · Dark Mode
+   ========================================================================== */
+
+/* Dark Mode Overrides */
+html.hd-dark body {
+  background: #0b1220 !important;
+  color: #e2e8f0 !important;
+}
+
+html.hd-dark .main-content,
+html.hd-dark .page-section {
+  background: #0b1220 !important;
+}
+
+html.hd-dark .topbar {
+  background: #0f172a !important;
+  border-bottom-color: #1e293b !important;
+}
+
+html.hd-dark .topbar-title h1,
+html.hd-dark .section-heading h2,
+html.hd-dark .panel h3,
+html.hd-dark .stat-card h2,
+html.hd-dark .user-info strong,
+html.hd-dark .kb-card h3 {
+  color: #f1f5f9 !important;
+}
+
+html.hd-dark .panel,
+html.hd-dark .stat-card,
+html.hd-dark .modal-content,
+html.hd-dark .notification-panel,
+html.hd-dark .kb-card,
+html.hd-dark .kanban-col {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+
+html.hd-dark .kanban-card {
+  background: #162032 !important;
+  border-color: #273549 !important;
+  color: #e2e8f0 !important;
+}
+
+html.hd-dark table thead tr,
+html.hd-dark table th {
+  background: #162032 !important;
+  color: #cbd5e1 !important;
+  border-color: #1e293b !important;
+}
+
+html.hd-dark table td {
+  border-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+
+html.hd-dark input,
+html.hd-dark select,
+html.hd-dark textarea {
+  background: #162032 !important;
+  border-color: #273549 !important;
+  color: #f1f5f9 !important;
+}
+
+html.hd-dark .secondary-btn,
+html.hd-dark .logout-btn,
+html.hd-dark .notification-btn,
+html.hd-dark .hd-util-btn {
+  background: #162032 !important;
+  border-color: #273549 !important;
+  color: #e2e8f0 !important;
+}
+
+/* Topbar Utility Buttons (Dark Mode & Ctrl+K) */
+.hd-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #d7e0ee;
+  background: #ffffff;
+  color: #14264b;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.hd-util-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.hd-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.7;
+}
+
+/* SLA Badges */
+.sla-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sla-ontrack {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.sla-soon {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.sla-breached {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.sla-met {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+/* SLA Summary Strip on Dashboard */
+.sla-banner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sla-mini-card {
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #14264b, #1f3b73);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sla-mini-card span {
+  font-size: 11.5px;
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+.sla-mini-card strong {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.sla-mini-card.warn {
+  background: linear-gradient(135deg, #b45309, #d97706);
+}
+
+.sla-mini-card.danger {
+  background: linear-gradient(135deg, #991b1b, #dc2626);
+}
+
+.sla-mini-card.ok {
+  background: linear-gradient(135deg, #047857, #10b981);
+}
+
+/* View Switcher (Table / Kanban) */
+.view-switcher {
+  display: inline-flex;
+  border: 1px solid #d7e0ee;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.view-switch-btn {
+  border: none;
+  background: transparent;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+
+.view-switch-btn.active {
+  background: #14264b;
+  color: #ffffff;
+}
+
+/* Kanban Board */
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.kanban-col {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.kanban-col.drag-over {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.kanban-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #334155;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #cbd5e1;
+}
+
+.kanban-col-count {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.kanban-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: grab;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.kanban-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.14);
+}
+
+.kanban-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.kanban-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+  line-height: 1.35;
+}
+
+.kanban-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Knowledge Base Grid */
+.kb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.kb-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kb-cat {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.kb-card h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.kb-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.5;
+  flex: 1;
+}
+
+html.hd-dark .kb-steps {
+  color: #cbd5e1;
+}
+
+.kb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+
+html.hd-dark .kb-actions {
+  border-top-color: #1e293b;
+}
+
+/* One-click demo account buttons on Login */
+.demo-quick-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.demo-quick-btn {
+  flex: 1;
+  min-width: 85px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #14264b;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo-quick-btn:hover {
+  background: #e0e7ff;
+  border-color: #6366f1;
+}
+
+/* Command Palette (Ctrl + K) */
+.cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+}
+
+.cmdk-backdrop.hidden {
+  display: none !important;
+}
+
+.cmdk-dialog {
+  width: 100%;
+  max-width: 540px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+}
+
+html.hd-dark .cmdk-dialog {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+.cmdk-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 14px 18px;
+  font-size: 14.5px;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+html.hd-dark .cmdk-input {
+  border-bottom-color: #1e293b;
+}
+
+.cmdk-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cmdk-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cmdk-item:hover,
+.cmdk-item:focus {
+  background: #eff6ff;
+  color: #1d4ed8;
+  outline: none;
+}
+
+html.hd-dark .cmdk-item:hover {
+  background: #1e293b;
+  color: #93c5fd;
+}
+
+.cmdk-item small {
+  font-weight: 500;
+  opacity: 0.7;
+  font-size: 11.5px;
+}
+
+@media (max-width: 900px) {
+  .kanban-board {
+    grid-template-columns: repeat(4, minmax(240px, 80vw));
+  }
+}
